@@ -33,10 +33,14 @@ LABELS = {
 
 
 def download(url, digest):
+    """Return the recording from .cache/, or fetch it if it is missing or incomplete."""
     file = CACHE / digest
-    if not file.exists():
-        with urlopen(quote(url, safe=":/"), timeout=120) as response:
-            data = response.read()
+    if not file.exists() or sha256(file.read_bytes()).hexdigest() != digest:
+        try:
+            with urlopen(quote(url, safe=":/"), timeout=120) as response:
+                data = response.read()
+        except OSError as error:
+            sys.exit(f"Could not download {url}\n{error}")
         if sha256(data).hexdigest() != digest:
             sys.exit(f"Wrong SHA-256, the file has changed: {url}")
         CACHE.mkdir(exist_ok=True)
