@@ -17,10 +17,10 @@ def event(number, minute=0, **fields):
     return {"timestamp": (START + timedelta(minutes=minute)).isoformat(), "EventID": number, **fields}
 
 
-def tgs(service, minute=0, user="analyst.lab", enc=AES, status="0x0"):
+def tgs(service, minute=0, user="analyst.lab", enc=AES, status="0x0", ip=LAB):
     """Event 4769: a service ticket request."""
     return event(4769, minute, TargetUserName=f"{user}@CORP.LAB.TEST", ServiceName=service,
-                 TicketEncryptionType=enc, Status=status, IpAddress=LAB)
+                 TicketEncryptionType=enc, Status=status, IpAddress=ip)
 
 
 def tgt(preauth, enc=AES, status="0x0"):
@@ -43,6 +43,7 @@ def ntlm_fail(user, minute=0, status="0xc000006a", host="AUDIT01"):
 CASES = {
     "kerberoasting_rc4.yml": [
         ("RC4 ticket for a service account", True, [tgs("svc_web_lab", enc=RC4)]),
+        ("RC4 export ticket for a service account", True, [tgs("svc_web_lab", enc="0x18")]),
         ("AES ticket for a service account", False, [tgs("svc_web_lab")]),
         ("RC4 ticket for a computer account", False, [tgs("SRV01$", enc=RC4)]),
         ("RC4 ticket for krbtgt", False, [tgs("krbtgt", enc=RC4)]),
@@ -54,8 +55,10 @@ CASES = {
         ("same service 20 times", False, [tgs("svc_web_lab", i / 10) for i in range(20)]),
         ("5 users, one service each", False, [tgs(f"svc_{i}", user=f"user{i}") for i in range(5)]),
         ("5 computer accounts", False, [tgs(f"SRV0{i}$") for i in range(5)]),
+        ("5 requests that failed", False, [tgs(f"svc_{i}", status="0x7") for i in range(5)]),
         ("requests made by a computer", False, [tgs(f"svc_{i}", user="WS01$") for i in range(5)]),
         ("blind spot: 5 services in 40 minutes", False, [tgs(f"svc_{i}", i * 10) for i in range(5)]),
+        ("blind spot: new address each time", False, [tgs(f"svc_{i}", ip=f"::ffff:10.77.30.{i}") for i in range(5)]),
     ],
     "asrep_roasting.yml": [
         ("no preauthentication, RC4", True, [tgt(0, RC4)]),
@@ -65,6 +68,7 @@ CASES = {
     ],
     "password_spraying_kerberos.yml": [
         ("10 accounts in 9 minutes", True, [krb_fail(f"user{i}", i) for i in range(10)]),
+        ("10 unknown users", True, [krb_fail(f"guess{i}", number=4768, status="0x6") for i in range(10)]),
         ("5 wrong passwords, 5 unknown users", True,
          [krb_fail(f"user{i}") for i in range(5)] + [krb_fail(f"guess{i}", 1, 4768, "0x6") for i in range(5)]),
         ("9 accounts", False, [krb_fail(f"user{i}") for i in range(9)]),
@@ -83,8 +87,10 @@ CASES = {
         ("10 unknown users", True, [ntlm_fail(f"guess{i}", status="0xc0000064") for i in range(10)]),
         ("9 accounts", False, [ntlm_fail(f"user{i}") for i in range(9)]),
         ("one account, 30 failures", False, [ntlm_fail("alice.lab", i / 10) for i in range(30)]),
+        ("10 computer accounts", False, [ntlm_fail(f"PC{i}$") for i in range(10)]),
         ("10 successful logons", False, [ntlm_fail(f"user{i}", status="0x0") for i in range(10)]),
         ("blind spot: 10 locked accounts", False, [ntlm_fail(f"user{i}", status="0xc0000234") for i in range(10)]),
+        ("blind spot: 10 accounts in 90 minutes", False, [ntlm_fail(f"user{i}", i * 10) for i in range(10)]),
         ("blind spot: new workstation name each time", False,
          [ntlm_fail(f"user{i}", host=f"FAKE{i}") for i in range(10)]),
     ],
@@ -97,6 +103,9 @@ for name in sorted(untested):
     print(f"FAIL  {name} has no test cases")
 for rule_file, cases in CASES.items():
     print(rule_file)
+    # Everything that alerts must stay silent when it is logged under another event ID.
+    other = [{**e, "EventID": 1} for _, expected, events in cases if expected for e in events]
+    cases = [*cases, ("same fields, other event ID", False, other)]
     for label, expected, events in cases:
         got = alerts(rule_file, load(events)) > 0
         failed += got != expected
