@@ -61,6 +61,7 @@ def read_evtx(file):
 def read_xml(text):
     """One XML event after another."""
     for event in re.findall(r"<Event .*?</Event>", text, re.S):
+        event = event.replace('"', "'")
         fields = {name: unescape(value) for name, value in re.findall(r"<Data Name='(.*?)'>(.*?)</Data>", event, re.S)}
         yield {**fields, "EventID": re.search(r"<EventID.*?>(\d+)<", event)[1],
                "timestamp": re.search(r"SystemTime='(.*?)'", event)[1]}
@@ -79,7 +80,7 @@ def read(file):
     if file.read_bytes()[:7] == b"ElfFile":
         return list(read_evtx(file))
     text = file.read_text(encoding="utf-8", errors="replace")
-    return list(read_xml(text) if text.startswith("<Event") else read_text(text))
+    return list(read_xml(text) if "<Event xmlns" in text else read_text(text))
 
 
 rule_files = sorted(p.name for p in RULES.glob("*.yml"))
@@ -87,6 +88,7 @@ book = yaml.safe_load((HERE / "recordings.yml").read_text(encoding="utf-8"))
 failed, proven = 0, set()
 for item in book["recordings"]:
     events = read(download(book["sources"][item["source"]] + item["path"], item["sha256"]))
+    events = [e for e in events if item.get("after", "") <= e["timestamp"] < item.get("until", "9")]
     db = load(events)
     got = [rule for rule in rule_files if alerts(rule, db)]
     proven.update(got)

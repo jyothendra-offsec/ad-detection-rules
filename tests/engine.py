@@ -15,6 +15,8 @@ FIELDS = {
     "timestamp": "TEXT", "EventID": "INTEGER", "Status": "TEXT", "TargetUserName": "TEXT",
     "ServiceName": "TEXT", "TicketEncryptionType": "TEXT", "PreAuthType": "INTEGER",
     "IpAddress": "TEXT", "Workstation": "TEXT",
+    "ObjectClass": "TEXT", "AttributeLDAPDisplayName": "TEXT", "AttributeValue": "TEXT", "OperationType": "TEXT",
+    "GroupMembership": "TEXT",
 }
 
 

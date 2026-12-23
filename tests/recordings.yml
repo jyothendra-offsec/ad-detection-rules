@@ -1,11 +1,14 @@
 # Public recordings of real attacks, used by test_recorded.py.
 # Every source is fixed to one commit and every file to one SHA-256.
 # "alerts" lists the rules that must alert. All other rules must stay silent.
+# "after" and "until" use only part of a recording.
 sources:
   splunk: https://media.githubusercontent.com/media/splunk/attack_data/5950536c6392deaf5332da997ce41c48f4ac4e05/datasets/attack_techniques/
   mdecrevoisier: https://raw.githubusercontent.com/mdecrevoisier/EVTX-to-MITRE-Attack/474856008f037ccd42753f02a631b42690195829/
   yamato: https://raw.githubusercontent.com/Yamato-Security/hayabusa-sample-evtx/0845333ecb4afcf64c55c6e10946383f168f308c/
   sbousseaden: https://raw.githubusercontent.com/sbousseaden/EVTX-ATTACK-SAMPLES/4ceed2f4706daf601c212a8f91c113dd85349a2c/
+  diablo: https://raw.githubusercontent.com/Diablo-research/splunk-escu-evidence/3007e1d2e7273b3fb01601e7e4146e7af369ae61/
+  jimsycurity: https://raw.githubusercontent.com/JimSycurity/dMSAs/a7ef848053a6a94dff10de1b78ce3652cd2ea66a/
 
 recordings:
   - name: Kerberoasting, 30 services
@@ -45,6 +48,30 @@ recordings:
     path: T1187/petitpotam/windows-security.log
     sha256: 3a8aa2efaab14bfbc8477d6b3f417383155ff66cbe6cae98b1fc8eaea15df4d2
     alerts: [adcs_relay_certificate_logon.yml, adcs_relay_ntlm_and_certificate.yml]
+
+  # Not a full attack: an administrator created a dMSA, then wrote the link and state 2
+  # by hand. Most attack tools write both in the request that creates the dMSA.
+  - name: dMSA abuse, changes made by hand
+    source: diablo
+    path: 03-dmsa-badsuccessor/data/windows-events.log
+    sha256: d55c7fdbd84d89bc0c8ab849e04dcd2f4973e1d9fbd5b224fc1b368f8600113c
+    until: "2026-11-01T17:09:40"
+    alerts: [dmsa_created.yml, dmsa_linked_to_account.yml, dmsa_state_written.yml]
+
+  # The same recording goes on with Microsoft's own migration commands.
+  - name: dMSA migration, Microsoft commands
+    source: diablo
+    path: 03-dmsa-badsuccessor/data/windows-events.log
+    sha256: d55c7fdbd84d89bc0c8ab849e04dcd2f4973e1d9fbd5b224fc1b368f8600113c
+    after: "2026-11-01T17:09:40"
+    alerts: [dmsa_created.yml, dmsa_linked_to_account.yml]
+
+  # After a real attack, a dMSA linked to Administrator logs on to a domain controller.
+  - name: dMSA abuse, logon after the attack
+    source: jimsycurity
+    path: Experiments/AdminSDHolderDeny/Event4627Take3.txt
+    sha256: 9c0f139dba49cd7dd43da8308329da34c09e73a49bdfa5502efbc3ef2072fcb0
+    alerts: [dmsa_admin_logon.yml]
 
   # Three of the sprayed accounts had preauthentication turned off.
   - name: Kerberos spray, 50 wrong passwords

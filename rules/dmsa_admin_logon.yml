@@ -1,0 +1,32 @@
+title: Computer or Managed Service Account Logged On as Domain Admin
+id: a61a7e69-a4ca-449d-ba59-1c70d6aa1659
+status: experimental
+description: |
+    Detects a computer or managed service account whose logon carries the Domain Admins, Schema Admins or Enterprise Admins group.
+    A dMSA linked to an administrator gets that administrator's groups, even though it is a member of none of them.
+references:
+    - https://www.akamai.com/blog/security-research/abusing-dmsa-for-privilege-escalation-in-active-directory
+    - https://learn.microsoft.com/en-us/windows/security/threat-protection/auditing/event-4627
+author: 0xjyothendra
+date: 2026-12-23
+tags:
+    - attack.privilege-escalation
+    - attack.persistence
+    - attack.t1098
+logsource:
+    product: windows
+    service: security
+    definition: 'Audit Group Membership and Audit Logon must be enabled for success, at least on every domain controller'
+detection:
+    selection:
+        EventID: 4627
+        TargetUserName|endswith: '$'
+        GroupMembership|contains:
+            - '-512}' # Domain Admins
+            - '-518}' # Schema Admins
+            - '-519}' # Enterprise Admins
+    condition: selection
+falsepositives:
+    - A computer or managed service account that was added to one of these groups on purpose
+    - A dMSA that replaced an administrator's service account in a planned migration
+level: high
