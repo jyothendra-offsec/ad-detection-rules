@@ -1,2 +1,4 @@
 pySigma==2.5.0
 pySigma-backend-sqlite==2.3.0
+PyYAML==6.0.5
+evtx==0.18.0

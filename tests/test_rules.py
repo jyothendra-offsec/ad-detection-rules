@@ -1,41 +1,42 @@
-"""Run every rule against made-up Windows events and check when it alerts.
+"""Run every rule on made-up events and check when it alerts, and when it does not.
 
 pip install -r requirements.txt
 python3 tests/test_rules.py
 """
 from datetime import datetime, timedelta, timezone
-from pathlib import Path
-import sqlite3
 import sys
 
-from sigma.backends.sqlite import sqliteBackend
-from sigma.collection import SigmaCollection
+from engine import RULES, alerts, load
 
-RULES = Path(__file__).resolve().parents[1] / "rules"
 START = datetime(2026, 1, 5, 9, 0, tzinfo=timezone.utc)
-COLUMNS = ("timestamp", "EventID", "Status", "TargetUserName", "ServiceName",
-           "TicketEncryptionType", "PreAuthType", "IpAddress", "Workstation")
 RC4, AES = "0x17", "0x12"
+LAB = "::ffff:10.77.30.50"
+
+
+def event(number, minute=0, **fields):
+    return {"timestamp": (START + timedelta(minutes=minute)).isoformat(), "EventID": number, **fields}
 
 
 def tgs(service, minute=0, user="analyst.lab", enc=AES, status="0x0"):
     """Event 4769: a service ticket request."""
-    return (START + timedelta(minutes=minute)).isoformat(), 4769, status, f"{user}@CORP.LAB.TEST", service, enc, None, "::ffff:10.77.30.50", None
+    return event(4769, minute, TargetUserName=f"{user}@CORP.LAB.TEST", ServiceName=service,
+                 TicketEncryptionType=enc, Status=status, IpAddress=LAB)
 
 
 def tgt(preauth, enc=AES, status="0x0"):
     """Event 4768: a ticket-granting ticket request."""
-    return START.isoformat(), 4768, status, "legacy.lab", "krbtgt", enc, preauth, "::ffff:10.77.30.50", None
+    return event(4768, TargetUserName="legacy.lab", ServiceName="krbtgt", PreAuthType=preauth,
+                 TicketEncryptionType=enc, Status=status, IpAddress=LAB)
 
 
-def krb_fail(user, minute=0, event=4771, status="0x18", ip="::ffff:10.77.30.50"):
+def krb_fail(user, minute=0, number=4771, status="0x18", ip=LAB):
     """Event 4771 or 4768: a failed Kerberos logon."""
-    return (START + timedelta(minutes=minute)).isoformat(), event, status, user, "krbtgt/CORP.LAB.TEST", None, None, ip, None
+    return event(number, minute, TargetUserName=user, Status=status, IpAddress=ip)
 
 
 def ntlm_fail(user, minute=0, status="0xc000006a", host="AUDIT01"):
     """Event 4776: a failed NTLM logon."""
-    return (START + timedelta(minutes=minute)).isoformat(), 4776, status, user, None, None, None, None, host
+    return event(4776, minute, TargetUserName=user, Status=status, Workstation=host)
 
 
 # rule file: [(case, should it alert, events)]
@@ -71,9 +72,11 @@ CASES = {
         ("10 accounts, each from its own address", False,
          [krb_fail(f"user{i}", ip=f"::ffff:10.77.30.{100 + i}") for i in range(10)]),
         ("10 computer accounts", False, [krb_fail(f"PC{i}$") for i in range(10)]),
-        ("10 successful logons", False, [krb_fail(f"user{i}", event=4768, status="0x0") for i in range(10)]),
+        ("10 successful logons", False, [krb_fail(f"user{i}", number=4768, status="0x0") for i in range(10)]),
         ("blind spot: 10 locked accounts", False, [krb_fail(f"user{i}", status="0x12") for i in range(10)]),
         ("blind spot: 10 accounts in 90 minutes", False, [krb_fail(f"user{i}", i * 10) for i in range(10)]),
+        ("blind spot: address logged in two formats", False,
+         [krb_fail(f"user{i}", ip=LAB if i % 2 else LAB.removeprefix("::ffff:")) for i in range(10)]),
     ],
     "password_spraying_ntlm.yml": [
         ("10 accounts in 9 minutes", True, [ntlm_fail(f"user{i}", i) for i in range(10)]),
@@ -87,16 +90,6 @@ CASES = {
     ],
 }
 
-
-def alerts(rule_file, events):
-    rules = SigmaCollection.from_yaml((RULES / rule_file).read_text(encoding="utf-8"))
-    db = sqlite3.connect(":memory:")
-    db.execute(f"CREATE TABLE logs ({', '.join(COLUMNS)})")
-    db.executemany(f"INSERT INTO logs VALUES ({', '.join('?' * len(COLUMNS))})", events)
-    queries = sqliteBackend().convert(rules)
-    return any(db.execute(q).fetchone() for q in queries)
-
-
 failed = 0
 untested = {p.name for p in RULES.glob("*.yml")} - CASES.keys()
 for name in sorted(untested):
@@ -105,7 +98,7 @@ for name in sorted(untested):
 for rule_file, cases in CASES.items():
     print(rule_file)
     for label, expected, events in cases:
-        got = alerts(rule_file, events)
+        got = alerts(rule_file, load(events)) > 0
         failed += got != expected
         print(f"  {'PASS' if got == expected else 'FAIL'}  {label:<42} {'alert' if got else 'no alert'}")
 print(f"\n{failed} failed" if failed else "\nAll checks passed")

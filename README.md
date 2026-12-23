@@ -5,7 +5,7 @@ Sigma rules for common Active Directory attacks. Each rule comes with a short ex
 [Sigma](https://sigmahq.io) is a vendor-neutral format for detection rules. You write a rule once and convert it for Splunk, Elastic, Microsoft Sentinel and other tools.
 
 > [!NOTE]
-> The rules are tested against made-up events, not yet against logs from a real attack. They are marked `experimental` until that happens.
+> Every rule is tested on public event logs, recorded while the attack ran in a lab ([results](#tests)). None has run on a production network yet, so all are marked `experimental`.
 
 ## Rules
 
@@ -53,17 +53,35 @@ sigma convert -t splunk --without-pipeline rules/kerberoasting_rc4.yml
 
 `--without-pipeline` keeps the Windows field names as they are. If your tool renames them, use its pipeline instead. Test the query on your own data and add your known exceptions before you turn on alerts.
 
-## Run the tests
+## Tests
+
+Both tests convert each rule to SQL and run it on a list of events.
 
 ```bash
 pip install -r requirements.txt
 ```
 
+**Made-up events.** Small cases that check each part of a rule, including its known blind spots. Every rule needs at least one case that alerts and one that does not.
+
 ```bash
 python3 tests/test_rules.py
 ```
 
-The test converts each rule to SQL, runs it on sample events and checks that it alerts only when it should. Every rule needs at least one case that alerts and one that does not.
+**Recorded attacks.** Public event logs from other people's labs. The first run downloads 33 MB. [recordings.yml](tests/recordings.yml) lists every source.
+
+```bash
+python3 tests/test_recorded.py
+```
+
+| Recording | Result |
+|---|---|
+| Kerberoasting, 3 recordings | Detected in all 3 |
+| AS-REP roasting, 2 recordings | Detected in both |
+| Kerberos spraying and user enumeration, 4 recordings | Detected in 3. Missed 1, where only 9 accounts failed and the limit is 10 |
+| NTLM spraying, 2 recordings | Detected in both |
+| 54 wrong passwords for one user | No alert, as intended |
+| BloodHound asking for tickets to 16 computers | No alert, as intended |
+| A small domain over 32 hours, 62,031 events | No alert |
 
 ## Planned
 

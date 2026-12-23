@@ -24,7 +24,7 @@ Normal use of a service creates the same event. The rules look for what is unusu
 
 **[RC4 ticket](../rules/kerberoasting_rc4.yml)** alerts when a user-run service gets an RC4 ticket. RC4 tickets are much faster to crack than AES ones. Microsoft is [removing RC4 as a default](https://support.microsoft.com/help/5073381) on domain controllers during 2026, so on patched systems an RC4 ticket should become rare.
 
-**[Many services](../rules/kerberoasting_many_services.yml)** alerts when one account, from one address, gets tickets for five or more user-run services within five minutes. It ignores the encryption type, so it also catches AES requests. The limit of five is a starting point; compare it with a normal week in your own logs.
+**[Many services](../rules/kerberoasting_many_services.yml)** alerts when one account, from one address, gets tickets for five or more user-run services within five minutes. It ignores the encryption type, so it also catches AES requests. In one recorded attack, Rubeus requested tickets for 30 services in two seconds. The limit of five is a starting point; compare it with a normal week in your own logs.
 
 ## False positives
 

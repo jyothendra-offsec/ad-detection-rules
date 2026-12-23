@@ -1,0 +1,97 @@
+# Public recordings of real attacks, used by test_recorded.py.
+# Every source is fixed to one commit and every file to one SHA-256.
+# "alerts" lists the rules that must alert. All other rules must stay silent.
+sources:
+  splunk: https://media.githubusercontent.com/media/splunk/attack_data/5950536c6392deaf5332da997ce41c48f4ac4e05/datasets/attack_techniques/
+  mdecrevoisier: https://raw.githubusercontent.com/mdecrevoisier/EVTX-to-MITRE-Attack/474856008f037ccd42753f02a631b42690195829/
+  yamato: https://raw.githubusercontent.com/Yamato-Security/hayabusa-sample-evtx/0845333ecb4afcf64c55c6e10946383f168f308c/
+  sbousseaden: https://raw.githubusercontent.com/sbousseaden/EVTX-ATTACK-SAMPLES/4ceed2f4706daf601c212a8f91c113dd85349a2c/
+  jpcert: https://raw.githubusercontent.com/JPCERTCC/LogonTracer/638c1a4e6095cbf530ada057e7403ff8636f601c/
+
+recordings:
+  - name: Kerberoasting, 30 services
+    source: splunk
+    path: T1558.003/rubeus/windows-security.log
+    sha256: b5d694ca38e0ad78f779cfd91421cb37bf2514cbbc6c25afa7ac84c1b24e9313
+    alerts: [kerberoasting_many_services.yml, kerberoasting_rc4.yml]
+
+  - name: Kerberoasting, 1 service, first lab
+    source: mdecrevoisier
+    path: TA0006-Credential Access/T1558-Steal or Forge Kerberos Tickets/ID4769-Kerberoast ticket with low encryption.evtx
+    sha256: 2c0360611fa5f43738e213638cf01a73c7701d8ddf510a3a03045a277739968a
+    alerts: [kerberoasting_rc4.yml]
+
+  - name: Kerberoasting, 1 service, second lab
+    source: yamato
+    path: YamatoSecurity/CredentialAccess/T1558.003_StealOrForgeKerberosTicketsKerberoasting_Security.evtx
+    sha256: 957d0c301baad9e6936683b7aa727d23ca7fb6434eaea786794dae528ecffbe9
+    alerts: [kerberoasting_rc4.yml]
+
+  - name: AS-REP roasting, first lab
+    source: mdecrevoisier
+    path: TA0006-Credential Access/T1558-Steal or Forge Kerberos Tickets/ID4768-Kerberos AS-REP Roasting.evtx
+    sha256: 675f0f159e7a1870acd1a0fa9f0fe88966f5002351d56f8b6920524dacbbe5b7
+    alerts: [asrep_roasting.yml]
+
+  - name: AS-REP roasting, second lab
+    source: yamato
+    path: YamatoSecurity/CredentialAccess/T1558.004_StealOrForgeKerberosTicketsAS-REP-Roasting_Security.evtx
+    sha256: 56daf2609c5283b02ae13df2cff588f3f51f844f65339a938adbd237efc45d0d
+    alerts: [asrep_roasting.yml]
+
+  # Three of the sprayed accounts had preauthentication turned off.
+  - name: Kerberos spray, 50 wrong passwords
+    source: splunk
+    path: T1110.003/purplesharp_valid_users_kerberos_xml/windows-security.log
+    sha256: f786402e2336f80ef4202129ccc5809b8fdf6372301e647b48d2c69faeb55a96
+    alerts: [asrep_roasting.yml, password_spraying_kerberos.yml]
+
+  - name: Kerberos spray, 50 unknown users
+    source: splunk
+    path: T1110.003/purplesharp_invalid_users_kerberos_xml/windows-security.log
+    sha256: 5fdf6d4ff1d9495d7b99621de2ac537d4e07d6000d6c24a6b82878ce75085360
+    alerts: [password_spraying_kerberos.yml]
+
+  # Two of the accounts had preauthentication turned off.
+  - name: Kerberos user enumeration, Kerbrute
+    source: mdecrevoisier
+    path: TA0006-Credential Access/T1110.xxx-Brut force/ID4768-4771-Kerberos user enumeration (Kerbrute).evtx
+    sha256: f790ec5ea616b58932486e368eeccd3407ee8727081de94b31b7908f461545a0
+    alerts: [asrep_roasting.yml, password_spraying_kerberos.yml]
+
+  - name: NTLM spray, 50 wrong passwords
+    source: splunk
+    path: T1110.003/purplesharp_valid_users_ntlm_xml/windows-security.log
+    sha256: e3d316fde69dc39af7cd391f9141329a2693d531facbba30a564683cbc8d941a
+    alerts: [password_spraying_ntlm.yml]
+
+  - name: NTLM spray, 50 unknown users
+    source: splunk
+    path: T1110.003/purplesharp_invalid_users_ntlm_xml/windows-security.log
+    sha256: 5c7354784cef32c1ffcd6f5a56919741e35f03d361404ea275ab79b2db5576d1
+    alerts: [password_spraying_ntlm.yml]
+
+  # A real attack the rules miss: 9 accounts failed, and the limit is 10.
+  - name: Missed, Kerberos spray, 9 accounts
+    source: sbousseaden
+    path: Credential Access/kerberos_pwd_spray_4771.evtx
+    sha256: 4a0a1c7132e216dbc704c806e9429df9ae3ac00485d5238e50c776e3099ae11d
+    alerts: []
+
+  - name: One user, 54 wrong passwords
+    source: mdecrevoisier
+    path: TA0006-Credential Access/T1110.xxx-Brut force/ID4771-Kerberos brutforce with valid user.evtx
+    sha256: a69b1dacb13b2b9769ad306dc3f0eb410bc25c9dbdf161aafef2c2c65af73109
+    alerts: []
+
+  - name: BloodHound host enumeration
+    source: mdecrevoisier
+    path: TA0007-Discovery/T1087-Account discovery/ID4769-Kerberos TGS host enumeration (Bloodhound).evtx
+    sha256: 0ffd12cb62b2797e4e7a0675b132c27dfa5231b6b1a81cac92556335657d54bc
+    alerts: []
+
+  - name: Small domain, 32 hours
+    source: jpcert
+    path: sample/Security.evtx
+    sha256: b3f8498d8a99740f7381518fd332cbb67c0bfed0a5b4320d407e485b3ee682fb
+    alerts: []

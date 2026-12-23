@@ -33,8 +33,10 @@ Do not exclude a shared server completely, because attackers spray through them 
 
 ## Blind spots
 
+- Spraying fewer than ten accounts is missed. One of the recorded attacks shows this: nine accounts failed, so the rule stayed silent.
 - Slow spraying stays under the ten-minute limit. The tests include this case.
 - Spraying from many addresses is counted separately for each one.
+- Windows can log one client as both `10.0.0.5` and `::ffff:10.0.0.5`. The rule counts these as two sources. If your tool can, remove the `::ffff:` prefix first.
 - The attacker's tool chooses the workstation name in event 4776, so it can be fake, empty or different each time. The tests include a changing name.
 - Accounts that are already locked or disabled return other status codes and are not counted.
 - Some converters, including Splunk, count in fixed ten-minute blocks. A burst that crosses a block edge can be split and missed.
