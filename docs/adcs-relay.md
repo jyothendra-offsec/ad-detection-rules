@@ -46,7 +46,7 @@ If ordinary computers cause many alerts, look at `CertIssuerName` and `CertSeria
 
 ## When it alerts
 
-1. Compare `IpAddress` in event 4768 with the computer's real address, ignoring a leading `::ffff:`. A different address means someone else used the certificate.
+1. Compare `IpAddress` in event 4768 with the computer's real address, ignoring a leading `::ffff:`. A different address usually means someone else used the certificate.
 2. On the server that hosts `/certsrv`, look in the IIS log for a `POST` to `/certsrv/certfnsh.asp` by that computer account. Computers do not normally use this page. The `c-ip` value on the same line is the address of the relay. The log is in `C:\inetpub\logs\LogFiles` by default, with times in UTC.
 3. On the certificate server, open the Certification Authority console (`certsrv.msc`) and find `CertSerialNumber` under Issued Certificates.
 4. Revoke that certificate there and publish a new revocation list. Domain controllers may accept the certificate until they fetch the new list.
