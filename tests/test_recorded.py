@@ -1,4 +1,4 @@
-"""Run every rule on public recordings of real attacks and check which ones alert.
+"""Run every rule on public recordings from labs and check which ones alert.
 
 pip install -r requirements.txt
 python3 tests/test_recorded.py

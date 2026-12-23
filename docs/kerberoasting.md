@@ -41,7 +41,7 @@ Normal use of a service creates the same event. The rules look for what is unusu
 - Requests split across several accounts or addresses are counted separately.
 - The second rule ignores requests made by computer accounts. An attacker who runs as Local System uses the computer's account, so AES requests from there trigger neither rule.
 
-A decoy account helps with all of these: create a user with an SPN and a long random password that nothing uses, and alert on any 4769 for it.
+A decoy account catches attackers who request tickets for every service they find, even slowly or from several accounts. Create a user with an SPN and a long random password that nothing uses, and alert on any 4769 for it. It does not help when the attacker asks for one chosen service.
 
 ## When it alerts
 
