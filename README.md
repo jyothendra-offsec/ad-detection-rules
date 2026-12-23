@@ -42,7 +42,7 @@ auditpol /set /subcategory:"Credential Validation" /success:enable /failure:enab
 These commands set the local policy, which a domain GPO can override. In production, use a GPO instead. The settings are under Computer Configuration > Policies > Windows Settings > Security Settings > Advanced Audit Policy Configuration.
 
 > [!CAUTION]
-> Put every audit setting you still need in that GPO. Windows clears the existing audit settings before it applies the GPO, including ones that are on by default, such as `Logon`.
+> Put every audit setting you still need in that GPO, or in another GPO that applies to the domain controllers. Windows clears the existing audit settings before it applies the ones from GPOs, including settings that are on by default, such as `Logon`.
 
 Send the Security log from all domain controllers to one place; an attacker's requests can land on any of them.
 
@@ -62,17 +62,19 @@ sigma plugin install splunk
 sigma convert -t splunk --without-pipeline rules/kerberoasting_rc4.yml
 ```
 
-`--without-pipeline` keeps the Windows field names as they are. If your tool uses other names, replace it with `-p splunk_windows` for Splunk or `-p ecs_windows` for Elastic.
+`--without-pipeline` keeps the Windows field names as they are. That fits Splunk if it collects the Security log as XML. The older text format uses other names, such as `Ticket_Encryption_Type`, so change those in the query by hand. Do not use `-p splunk_windows` for XML events: it searches only the text format, so it finds nothing and shows no error.
 
-Test the query on your own data before you turn on alerts. To leave out a known exception, add a filter to the rule and end the condition like this:
+For Elastic, replace `--without-pipeline` with `-p ecs_windows`.
+
+Test the query on your own data before you turn on alerts. To leave out a known exception, add a filter above the rule's `condition` line. This example for the RC4 rule accepts tickets for one old service, but only when its usual server asks for them:
 
 ```yaml
     filter_main_known:
-        TargetUserName: 'svc_old_app'
-    condition: selection and not 1 of filter_main_*
+        ServiceName: 'svc_old_app'
+        IpAddress: '::ffff:10.0.0.5'
 ```
 
-If the condition does not mention the filter, the converter ignores it without an error.
+Copy the values exactly as your own events show them. The condition must end with `and not 1 of filter_main_*`, so add that if it is missing. Without it, the converter ignores the filter and shows no error.
 
 ### Which tools work
 
@@ -125,7 +127,7 @@ python3 tests/test_recorded.py
 
 | Recording | Result |
 |---|---|
-| Kerberoasting, 3 recordings | Detected in all 3 |
+| Kerberoasting, 3 recordings | RC4 ticket detected all 3. Many services detected the 1 with 30 services; the other 2 asked for one service each |
 | AS-REP roasting, 2 recordings | Detected in both |
 | Kerberos spraying, 4 recordings | Detected in 3. Missed 1, where only 9 accounts failed and the limit is 10 |
 | NTLM spraying, 2 recordings | Detected in both |
@@ -133,7 +135,7 @@ python3 tests/test_recorded.py
 | 54 wrong passwords for one user | No alert, as intended: one account is not spraying |
 | BloodHound, a tool that maps Active Directory, asking for tickets to 16 computers | No alert, as intended: computer passwords are too long to guess |
 
-None of these recordings shows a busy network at work, so how often the rules alert on normal activity is untested.
+None of these recordings shows a busy network at work, so how often the rules alert on normal activity is untested. All Kerberoasting recordings use RC4, so AES requests are tested only with made-up events.
 
 ## Planned
 
