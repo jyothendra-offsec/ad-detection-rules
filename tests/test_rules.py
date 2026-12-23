@@ -72,6 +72,7 @@ CASES = {
          [krb_fail(f"user{i}", ip=f"::ffff:10.77.30.{100 + i}") for i in range(10)]),
         ("10 computer accounts", False, [krb_fail(f"PC{i}$") for i in range(10)]),
         ("10 successful logons", False, [krb_fail(f"user{i}", event=4768, status="0x0") for i in range(10)]),
+        ("blind spot: 10 locked accounts", False, [krb_fail(f"user{i}", status="0x12") for i in range(10)]),
         ("blind spot: 10 accounts in 90 minutes", False, [krb_fail(f"user{i}", i * 10) for i in range(10)]),
     ],
     "password_spraying_ntlm.yml": [
@@ -80,6 +81,7 @@ CASES = {
         ("9 accounts", False, [ntlm_fail(f"user{i}") for i in range(9)]),
         ("one account, 30 failures", False, [ntlm_fail("alice.lab", i / 10) for i in range(30)]),
         ("10 successful logons", False, [ntlm_fail(f"user{i}", status="0x0") for i in range(10)]),
+        ("blind spot: 10 locked accounts", False, [ntlm_fail(f"user{i}", status="0xc0000234") for i in range(10)]),
         ("blind spot: new workstation name each time", False,
          [ntlm_fail(f"user{i}", host=f"FAKE{i}") for i in range(10)]),
     ],
