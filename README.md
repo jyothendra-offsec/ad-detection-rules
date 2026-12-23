@@ -14,17 +14,23 @@ Sigma rules for common Active Directory attacks. Each rule comes with a short ex
 | [Kerberoasting](docs/kerberoasting.md) | T1558.003 | [RC4 ticket](rules/kerberoasting_rc4.yml) | A user-run service gets an RC4 ticket | Medium |
 | [Kerberoasting](docs/kerberoasting.md) | T1558.003 | [Many services](rules/kerberoasting_many_services.yml) | One account requests tickets for 5 services in 5 minutes | High |
 | [AS-REP roasting](docs/asrep-roasting.md) | T1558.004 | [No preauthentication](rules/asrep_roasting.yml) | A ticket is issued without preauthentication | High |
+| [Password spraying](docs/password-spraying.md) | T1110.003 | [Kerberos](rules/password_spraying_kerberos.yml) | One address fails logons for 10 accounts in 10 minutes | High |
+| [Password spraying](docs/password-spraying.md) | T1110.003 | [NTLM](rules/password_spraying_ntlm.yml) | One workstation fails logons for 10 accounts in 10 minutes | High |
 
 ## Log requirements
 
-On every domain controller, turn on success auditing for:
+On every domain controller, turn on:
 
 ```powershell
-auditpol /set /subcategory:"Kerberos Authentication Service" /success:enable
+auditpol /set /subcategory:"Kerberos Authentication Service" /success:enable /failure:enable
 ```
 
 ```powershell
 auditpol /set /subcategory:"Kerberos Service Ticket Operations" /success:enable
+```
+
+```powershell
+auditpol /set /subcategory:"Credential Validation" /success:enable /failure:enable
 ```
 
 These set the local policy, which a domain GPO can override. In production, set them in a GPO. Send the Security log from all domain controllers to one place; an attacker's requests can land on any of them.
@@ -61,7 +67,6 @@ The test converts each rule to SQL, runs it on sample events and checks that it 
 
 ## Planned
 
-- Password spraying (T1110.003)
 - AD CS relay (T1557.001)
 - dMSA abuse
 

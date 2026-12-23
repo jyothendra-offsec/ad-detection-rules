@@ -14,18 +14,28 @@ from sigma.collection import SigmaCollection
 RULES = Path(__file__).resolve().parents[1] / "rules"
 START = datetime(2026, 1, 5, 9, 0, tzinfo=timezone.utc)
 COLUMNS = ("timestamp", "EventID", "Status", "TargetUserName", "ServiceName",
-           "TicketEncryptionType", "PreAuthType", "IpAddress")
+           "TicketEncryptionType", "PreAuthType", "IpAddress", "Workstation")
 RC4, AES = "0x17", "0x12"
 
 
 def tgs(service, minute=0, user="analyst.lab", enc=AES, status="0x0"):
     """Event 4769: a service ticket request."""
-    return (START + timedelta(minutes=minute)).isoformat(), 4769, status, f"{user}@CORP.LAB.TEST", service, enc, None, "::ffff:10.77.30.50"
+    return (START + timedelta(minutes=minute)).isoformat(), 4769, status, f"{user}@CORP.LAB.TEST", service, enc, None, "::ffff:10.77.30.50", None
 
 
 def tgt(preauth, enc=AES, status="0x0"):
     """Event 4768: a ticket-granting ticket request."""
-    return START.isoformat(), 4768, status, "legacy.lab", "krbtgt", enc, preauth, "::ffff:10.77.30.50"
+    return START.isoformat(), 4768, status, "legacy.lab", "krbtgt", enc, preauth, "::ffff:10.77.30.50", None
+
+
+def krb_fail(user, minute=0, event=4771, status="0x18", ip="::ffff:10.77.30.50"):
+    """Event 4771 or 4768: a failed Kerberos logon."""
+    return (START + timedelta(minutes=minute)).isoformat(), event, status, user, "krbtgt/CORP.LAB.TEST", None, None, ip, None
+
+
+def ntlm_fail(user, minute=0, status="0xc000006a", host="AUDIT01"):
+    """Event 4776: a failed NTLM logon."""
+    return (START + timedelta(minutes=minute)).isoformat(), 4776, status, user, None, None, None, None, host
 
 
 # rule file: [(case, should it alert, events)]
@@ -52,6 +62,27 @@ CASES = {
         ("normal logon with preauthentication", False, [tgt(2)]),
         ("request that failed", False, [tgt(0, status="0x19")]),
     ],
+    "password_spraying_kerberos.yml": [
+        ("10 accounts in 9 minutes", True, [krb_fail(f"user{i}", i) for i in range(10)]),
+        ("5 wrong passwords, 5 unknown users", True,
+         [krb_fail(f"user{i}") for i in range(5)] + [krb_fail(f"guess{i}", 1, 4768, "0x6") for i in range(5)]),
+        ("9 accounts", False, [krb_fail(f"user{i}") for i in range(9)]),
+        ("one account, 30 failures", False, [krb_fail("alice.lab", i / 10) for i in range(30)]),
+        ("10 accounts, each from its own address", False,
+         [krb_fail(f"user{i}", ip=f"::ffff:10.77.30.{100 + i}") for i in range(10)]),
+        ("10 computer accounts", False, [krb_fail(f"PC{i}$") for i in range(10)]),
+        ("10 successful logons", False, [krb_fail(f"user{i}", event=4768, status="0x0") for i in range(10)]),
+        ("blind spot: 10 accounts in 90 minutes", False, [krb_fail(f"user{i}", i * 10) for i in range(10)]),
+    ],
+    "password_spraying_ntlm.yml": [
+        ("10 accounts in 9 minutes", True, [ntlm_fail(f"user{i}", i) for i in range(10)]),
+        ("10 unknown users", True, [ntlm_fail(f"guess{i}", status="0xc0000064") for i in range(10)]),
+        ("9 accounts", False, [ntlm_fail(f"user{i}") for i in range(9)]),
+        ("one account, 30 failures", False, [ntlm_fail("alice.lab", i / 10) for i in range(30)]),
+        ("10 successful logons", False, [ntlm_fail(f"user{i}", status="0x0") for i in range(10)]),
+        ("blind spot: new workstation name each time", False,
+         [ntlm_fail(f"user{i}", host=f"FAKE{i}") for i in range(10)]),
+    ],
 }
 
 
@@ -74,6 +105,6 @@ for rule_file, cases in CASES.items():
     for label, expected, events in cases:
         got = alerts(rule_file, events)
         failed += got != expected
-        print(f"  {'PASS' if got == expected else 'FAIL'}  {label:<38} {'alert' if got else 'no alert'}")
+        print(f"  {'PASS' if got == expected else 'FAIL'}  {label:<42} {'alert' if got else 'no alert'}")
 print(f"\n{failed} failed" if failed else "\nAll checks passed")
 sys.exit(bool(failed))
