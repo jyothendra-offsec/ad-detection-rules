@@ -66,7 +66,3 @@ The test converts each rule to SQL, runs it on sample events and checks that it 
 - dMSA abuse
 
 To produce real logs for these rules, use the [Active Directory Security Assessment Lab](https://github.com/jyothendra-offsec/active-directory-security-assessment). Test only on systems you own or have written permission to test.
-
-## License
-
-[MIT](LICENSE) © jyothendra-offsec
