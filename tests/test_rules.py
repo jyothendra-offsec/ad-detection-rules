@@ -29,9 +29,20 @@ def tgt(preauth, enc=AES, status="0x0"):
                  TicketEncryptionType=enc, Status=status, IpAddress=LAB)
 
 
+def cert_tgt(user="DC01$", minute=0, preauth=16, status="0x0", ip=LAB):
+    """Event 4768: a ticket-granting ticket request made with a certificate."""
+    return event(4768, minute, TargetUserName=user, ServiceName="krbtgt", PreAuthType=preauth,
+                 TicketEncryptionType=AES, Status=status, IpAddress=ip)
+
+
 def krb_fail(user, minute=0, number=4771, status="0x18", ip=LAB):
     """Event 4771 or 4768: a failed Kerberos logon."""
     return event(number, minute, TargetUserName=user, Status=status, IpAddress=ip)
+
+
+def ntlm(user, minute=0, status="0x0", host="DC01"):
+    """Event 4776: an NTLM logon checked by a domain controller."""
+    return event(4776, minute, TargetUserName=user, Status=status, Workstation=host)
 
 
 def ntlm_fail(user, minute=0, status="0xc000006a", host="AUDIT01"):
@@ -66,6 +77,32 @@ CASES = {
         ("no preauthentication, AES", True, [tgt(0)]),
         ("normal logon with preauthentication", False, [tgt(2)]),
         ("request that failed", False, [tgt(0, status="0x19")]),
+    ],
+    "adcs_relay_certificate_logon.yml": [
+        ("computer uses a certificate", True, [cert_tgt()]),
+        ("certificate, type 15", True, [cert_tgt(preauth=15)]),
+        ("certificate, type 17", True, [cert_tgt(preauth=17)]),
+        ("domain controller asks itself", False, [cert_tgt(ip="::1"), cert_tgt(ip="127.0.0.1")]),
+        ("computer uses its password", False, [cert_tgt(preauth=2)]),
+        ("user uses a smart card", False, [cert_tgt("alice.lab")]),
+        ("certificate was rejected", False, [cert_tgt(status="0x42")]),
+    ],
+    "adcs_relay_ntlm_and_certificate.yml": [
+        ("NTLM, certificate 1 minute later", True, [ntlm("DC01$"), cert_tgt(minute=1)]),
+        ("NTLM, certificate just under 15 minutes later", True, [ntlm("DC01$"), cert_tgt(minute=14.9)]),
+        ("logged in reverse order", True, [cert_tgt(), ntlm("DC01$", 1)]),
+        ("NTLM, certificate type 15", True, [ntlm("DC01$"), cert_tgt(minute=1, preauth=15)]),
+        ("NTLM, certificate type 17", True, [ntlm("DC01$"), cert_tgt(minute=1, preauth=17)]),
+        ("NTLM only", False, [ntlm("DC01$"), ntlm("DC01$", 1)]),
+        ("certificate only, used twice", False, [cert_tgt(), cert_tgt(minute=1)]),
+        ("two different computers", False, [ntlm("SRV01$"), cert_tgt(minute=1)]),
+        ("NTLM logon failed", False, [ntlm("DC01$", status="0xc000006a"), cert_tgt(minute=1)]),
+        ("domain controller asks itself", False,
+         [ntlm("DC01$"), cert_tgt(minute=1, ip="::1"), cert_tgt(minute=1, ip="127.0.0.1")]),
+        ("certificate was rejected", False, [ntlm("DC01$"), cert_tgt(minute=1, status="0x42")]),
+        ("password ticket after NTLM", False, [ntlm("DC01$"), cert_tgt(minute=1, preauth=2)]),
+        ("user with a smart card", False, [ntlm("alice.lab"), cert_tgt("alice.lab", 1)]),
+        ("blind spot: certificate after 16 minutes", False, [ntlm("DC01$"), cert_tgt(minute=16)]),
     ],
     "password_spraying_kerberos.yml": [
         ("10 accounts in just under 10 minutes", True, [krb_fail(f"user{i}", i * 1.1) for i in range(10)]),

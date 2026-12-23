@@ -3,7 +3,7 @@
 pip install -r requirements.txt
 python3 tests/test_recorded.py
 
-The first run downloads about 2 MB to .cache/. The recordings belong to their
+The first run downloads about 33 MB to .cache/. The recordings belong to their
 authors and stay out of this repository. See recordings.yml for the sources.
 """
 from datetime import datetime

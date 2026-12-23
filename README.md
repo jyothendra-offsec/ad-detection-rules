@@ -18,6 +18,8 @@ Windows domains use two logon protocols. Kerberos, the default, gives out ticket
 | [AS-REP roasting](docs/asrep-roasting.md) | T1558.004 | [No preauthentication](rules/asrep_roasting.yml) | A domain controller issues a ticket without checking the password first | High |
 | [Password spraying](docs/password-spraying.md) | T1110.003 | [Kerberos](rules/password_spraying_kerberos.yml) | One address fails logons for 10 accounts in 10 minutes | High |
 | [Password spraying](docs/password-spraying.md) | T1110.003 | [NTLM](rules/password_spraying_ntlm.yml) | One workstation fails logons for 10 accounts in 10 minutes | High |
+| [AD CS relay](docs/adcs-relay.md) | T1649 | [Certificate logon](rules/adcs_relay_certificate_logon.yml) | A computer account gets a ticket with a certificate instead of its password | Medium |
+| [AD CS relay](docs/adcs-relay.md) | T1557.001, T1649 | [NTLM and certificate](rules/adcs_relay_ntlm_and_certificate.yml) | The same computer account also used NTLM within 15 minutes | High |
 
 The guides use the field names from the **Details** tab of Event Viewer. The **General** tab uses other labels, for example "Account Name" for `TargetUserName`.
 
@@ -74,9 +76,9 @@ If the condition does not mention the filter, the converter ignores it without a
 
 ### Which tools work
 
-Three rules count events: Many services and both password spraying rules. Not every converter can handle those. Checked on 2026-12-23 by converting every rule:
+Four rules count or combine events: Many services, both password spraying rules, and NTLM and certificate. Not every converter can handle those. Checked on 2026-12-23 by converting every rule:
 
-| Tool | Name in `sigma-cli` | Rules that match one event | Rules that count events |
+| Tool | Name in `sigma-cli` | Rules that match one event | Rules that count or combine events |
 |---|---|---|---|
 | Splunk | `splunk` | Works | Works |
 | Elastic | `esql`, from the plugin `elasticsearch` | Works | Works |
@@ -115,7 +117,7 @@ On Windows, use Command Prompt, type `python` instead of `python3`, and run `.ve
 python3 tests/test_rules.py
 ```
 
-**Recorded attacks.** Public event logs from other people's labs. The first run downloads 2 MB. [recordings.yml](tests/recordings.yml) lists every source.
+**Recorded attacks.** Public event logs from other people's labs. The first run downloads 33 MB. [recordings.yml](tests/recordings.yml) lists every source.
 
 ```bash
 python3 tests/test_recorded.py
@@ -127,6 +129,7 @@ python3 tests/test_recorded.py
 | AS-REP roasting, 2 recordings | Detected in both |
 | Kerberos spraying, 4 recordings | Detected in 3. Missed 1, where only 9 accounts failed and the limit is 10 |
 | NTLM spraying, 2 recordings | Detected in both |
+| AD CS relay of a domain controller, 1 recording | Detected by both rules |
 | 54 wrong passwords for one user | No alert, as intended: one account is not spraying |
 | BloodHound, a tool that maps Active Directory, asking for tickets to 16 computers | No alert, as intended: computer passwords are too long to guess |
 
@@ -134,7 +137,7 @@ None of these recordings shows a busy network at work, so how often the rules al
 
 ## Planned
 
-- AD CS relay (T1557.001)
 - dMSA abuse
+- AD CS relay, seen from the certificate server (events 4886 and 4887)
 
 The [Active Directory Security Assessment Lab](https://github.com/jyothendra-offsec/active-directory-security-assessment) can produce your own logs for Kerberoasting and password spraying. Test only on systems you own or have written permission to test.
