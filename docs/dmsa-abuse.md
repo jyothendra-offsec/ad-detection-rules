@@ -72,7 +72,7 @@ This logs every new object and every changed attribute in the domain, which is t
 
 ## False positives
 
-- A planned migration by a domain administrator triggers the last two rules. If your Windows version logs the final state, it triggers "State written" too. Treat a link written by anyone else as an attack.
+- A planned migration by a domain administrator triggers the last two rules. If your Windows version logs the final state, it triggers "State written" too. If anyone else wrote the link, treat it as an attack until they have explained it. Microsoft also lets administrators with equivalent rights migrate accounts.
 - A dMSA that replaced an administrator's service account in a planned migration triggers "Logon as domain admin". So does a computer or managed service account that really is in Domain Admins. Neither should have those rights.
 - An administrator who sets the state to 2 by hand triggers "State written". Microsoft tells administrators to set state 3 for a new dMSA that replaces nothing, and the rule ignores that.
 
