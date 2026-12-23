@@ -53,6 +53,21 @@ sigma convert -t splunk --without-pipeline rules/kerberoasting_rc4.yml
 
 `--without-pipeline` keeps the Windows field names as they are. If your tool renames them, use its pipeline instead. Test the query on your own data and add your known exceptions before you turn on alerts.
 
+Not every converter can handle rules that count events, such as the spraying rules. I converted every rule on 2026-12-23:
+
+| Tool | Rules that match one event | Rules that count events |
+|---|---|---|
+| Splunk (`splunk`) | Works | Works |
+| Elastic (`esql`) | Works | Works |
+| Grafana Loki (`loki`) | Works | Works |
+| Microsoft Sentinel (`kusto`) | Works, see below | Not supported |
+
+The Sentinel converter does not work with the newest `sigma-cli` yet. Install it in its own virtual environment, and pip picks matching versions:
+
+```bash
+pip install sigma-cli pysigma-backend-kusto==1.0.1
+```
+
 ## Tests
 
 Both tests convert each rule to SQL and run it on a list of events.
