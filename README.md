@@ -141,7 +141,7 @@ python3 tests/test_recorded.py
 | NTLM spraying, 2 recordings | Detected in both |
 | AD CS relay of a domain controller, 1 recording | Detected by both rules |
 | dMSA abuse: 1 logon after a real attack, and 1 set of the same directory changes made by an administrator | Detected in both |
-| A planned dMSA migration with Microsoft's own commands | Medium alerts only. The recording does not show the last step, so a real migration may trigger State written too |
+| A planned dMSA migration with Microsoft's own commands | Medium alerts only. The recording does not show the last write, state 2 on the dMSA, so a real migration may trigger State written too |
 | 54 wrong passwords for one user | No alert, as intended: one account is not spraying |
 | BloodHound, a tool that maps Active Directory, asking for tickets to 16 computers | No alert, as intended: computer passwords are too long to guess |
 

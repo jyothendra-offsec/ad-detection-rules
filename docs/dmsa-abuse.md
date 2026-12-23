@@ -96,11 +96,11 @@ This logs every new object and every changed attribute in the domain, which is t
    Get-ADServiceAccount <name> -Properties msDS-ManagedAccountPrecededByLink
    ```
 
-   If the dMSA or its link is already gone, look for event 5136 with one of the two link attributes. `AttributeValue` shows the other account.
+   If the dMSA or its link is already gone, look for event 5136 with one of the two link attributes. For `msDS-ManagedAccountPrecededByLink`, `AttributeValue` shows the linked account. For `msDS-SupersededManagedAccountLink`, `ObjectDN` shows it.
 
 3. If the linked account is a domain administrator, assume the domain is compromised and start your recovery plan.
 4. Look for logons by the dMSA in events 4624 and 4627.
-5. If the change was not planned, note the current values as evidence. Then disable the dMSA and clear both link attributes. On the linked account, also clear `msDS-SupersededServiceAccountState` if it is set. Reset that account's password last.
+5. If the change was not planned, note the current values as evidence. Disable the account that made the change, or the attacker can undo the next steps. Then disable the dMSA and clear both link attributes. On the linked account, also clear `msDS-SupersededServiceAccountState` if it is set. Reset the linked account's password last. If it is a computer, reset it as in step 6 of [AD CS relay](adcs-relay.md#when-it-alerts).
 6. Find out why the person could create objects there, and remove that right.
 
 ## Fix
