@@ -116,6 +116,7 @@ CASES = {
         ("NTLM, certificate type 17", True, [ntlm("DC01$"), cert_tgt(minute=1, preauth=17)]),
         ("NTLM only", False, [ntlm("DC01$"), ntlm("DC01$", 1)]),
         ("certificate only, used twice", False, [cert_tgt(), cert_tgt(minute=1)]),
+        ("NTLM, ticket under another event ID", False, [ntlm("DC01$"), {**cert_tgt(minute=1), "EventID": 1}]),
         ("two different computers", False, [ntlm("SRV01$"), cert_tgt(minute=1)]),
         ("NTLM logon failed", False, [ntlm("DC01$", status="0xc000006a"), cert_tgt(minute=1)]),
         ("domain controller asks itself", False,
