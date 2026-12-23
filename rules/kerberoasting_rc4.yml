@@ -1,0 +1,32 @@
+title: RC4 Service Ticket Requested for a User-Run Service
+id: 966a15f4-3840-4e3c-8dcb-2f03a3b347fb
+status: experimental
+description: |
+    Detects a successful service ticket request that used RC4, where the service runs under a user account.
+    Kerberoasting tools often ask for RC4 because the ticket is faster to crack offline.
+references:
+    - https://attack.mitre.org/techniques/T1558/003/
+    - https://learn.microsoft.com/en-us/windows/security/threat-protection/auditing/event-4769
+author: 0xjyothendra
+date: 2026-12-23
+tags:
+    - attack.credential-access
+    - attack.t1558.003
+logsource:
+    product: windows
+    service: security
+    definition: 'Audit Kerberos Service Ticket Operations must be enabled for success on every domain controller'
+detection:
+    selection:
+        EventID: 4769
+        Status: '0x0'
+        TicketEncryptionType:
+            - '0x17'
+            - '0x18'
+    filter_main_computer_or_krbtgt:
+        - ServiceName|endswith: '$'
+        - ServiceName: 'krbtgt'
+    condition: selection and not 1 of filter_main_*
+falsepositives:
+    - Old applications or service accounts that still need RC4
+level: medium

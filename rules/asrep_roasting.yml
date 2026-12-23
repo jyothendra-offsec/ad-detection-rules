@@ -1,0 +1,28 @@
+title: TGT Issued Without Kerberos Preauthentication
+id: 321faadb-e3ec-4552-a147-37534b7cfeed
+status: experimental
+description: |
+    Detects a ticket-granting ticket issued to an account that does not require preauthentication.
+    Anyone who can reach a domain controller can request this reply and try to crack it offline.
+    The rule ignores the encryption type, so it also covers AES replies.
+references:
+    - https://attack.mitre.org/techniques/T1558/004/
+    - https://learn.microsoft.com/en-us/previous-versions/windows/it-pro/windows-10/security/threat-protection/auditing/event-4768
+author: 0xjyothendra
+date: 2026-12-23
+tags:
+    - attack.credential-access
+    - attack.t1558.004
+logsource:
+    product: windows
+    service: security
+    definition: 'Audit Kerberos Authentication Service must be enabled for success on every domain controller'
+detection:
+    selection:
+        EventID: 4768
+        Status: '0x0'
+        PreAuthType: 0
+    condition: selection
+falsepositives:
+    - Normal logons by accounts that have preauthentication turned off
+level: high

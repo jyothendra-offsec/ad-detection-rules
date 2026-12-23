@@ -1,0 +1,58 @@
+title: Service Ticket Requested for a User-Run Service
+id: 5286b000-3a78-4003-a4d2-b554d061d74a
+name: user_service_ticket
+status: experimental
+description: Base rule for the correlation below. It matches normal activity, so do not alert on it alone.
+references:
+    - https://attack.mitre.org/techniques/T1558/003/
+author: 0xjyothendra
+date: 2026-12-23
+tags:
+    - attack.credential-access
+    - attack.t1558.003
+logsource:
+    product: windows
+    service: security
+    definition: 'Audit Kerberos Service Ticket Operations must be enabled for success on every domain controller'
+detection:
+    selection:
+        EventID: 4769
+        Status: '0x0'
+    filter_main_computer_or_krbtgt:
+        - ServiceName|endswith: '$'
+        - ServiceName: 'krbtgt'
+    filter_main_computer_requester:
+        TargetUserName|contains: '$@'
+    condition: selection and not 1 of filter_main_*
+falsepositives:
+    - Normal use of any service that runs under a user account
+level: informational
+---
+title: One Account Requested Tickets for Many Services
+id: 5c7c0888-86da-4774-8a16-4b8e0be2b149
+status: experimental
+description: |
+    Detects one account requesting tickets for five or more different user-run services within five minutes.
+    It ignores the encryption type, so it also covers Kerberoasting with AES tickets.
+references:
+    - https://attack.mitre.org/techniques/T1558/003/
+author: 0xjyothendra
+date: 2026-12-23
+tags:
+    - attack.credential-access
+    - attack.t1558.003
+correlation:
+    type: value_count
+    rules:
+        - user_service_ticket
+    group-by:
+        - TargetUserName
+        - IpAddress
+    timespan: 5m
+    condition:
+        field: ServiceName
+        gte: 5
+falsepositives:
+    - Vulnerability scanners, inventory tools and monitoring accounts
+    - Administrators who open many internal applications at once
+level: high
