@@ -58,7 +58,8 @@ recordings:
     until: "2026-11-01T17:09:40"
     alerts: [dmsa_created.yml, dmsa_linked_to_account.yml, dmsa_state_written.yml]
 
-  # The same recording goes on with Microsoft's own migration commands.
+  # The same recording goes on with Microsoft's own migration commands. They also end with
+  # state 2 on the dMSA, but the recording does not show that write.
   - name: dMSA migration, Microsoft commands
     source: diablo
     path: 03-dmsa-badsuccessor/data/windows-events.log

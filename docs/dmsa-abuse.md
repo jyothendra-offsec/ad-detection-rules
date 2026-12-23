@@ -64,7 +64,7 @@ This logs every new object and every changed attribute in the domain, which is t
 
 **[Logon as domain admin](../rules/dmsa_admin_logon.yml)** alerts when a computer or managed service account logs on with the Domain Admins, Schema Admins or Enterprise Admins group. An alert usually means the attack has already worked. The rule needs the `Group Membership` setting above but no auditing entry in the directory, so it is the easiest rule to start with.
 
-**[State written](../rules/dmsa_state_written.yml)** alerts when someone sets the state to 2 directly, as the public attack tools do. Microsoft's `Complete-ADServiceAccountMigration` command also ends with state 2, but in the recorded migration Windows did not log that change, so the rule stayed silent.
+**[State written](../rules/dmsa_state_written.yml)** alerts when the state is set to 2, as the public attack tools do. Microsoft's `Complete-ADServiceAccountMigration` command also ends with state 2. The recorded migration does not show that write, but the recording may have stopped too early. Expect a planned migration to trigger this rule too.
 
 **[Linked to an account](../rules/dmsa_linked_to_account.yml)** alerts when either link is written. `AttributeValue` shows the other account. Microsoft's migration commands write the same links.
 
@@ -72,7 +72,7 @@ This logs every new object and every changed attribute in the domain, which is t
 
 ## False positives
 
-- A planned migration by a domain administrator triggers the last two rules. If your Windows version logs the final state, it triggers "State written" too. If anyone else wrote the link, treat it as an attack until they have explained it. Microsoft also lets administrators with equivalent rights migrate accounts.
+- A planned migration by a domain administrator triggers the last two rules, and probably "State written" too. If anyone else wrote the link, treat it as an attack until they have explained it. Microsoft also lets administrators with equivalent rights migrate accounts.
 - A dMSA that replaced an administrator's service account in a planned migration triggers "Logon as domain admin". So does a computer or managed service account that really is in Domain Admins. Neither should have those rights.
 - An administrator who sets the state to 2 by hand triggers "State written". Microsoft tells administrators to set state 3 for a new dMSA that replaces nothing, and the rule ignores that.
 
@@ -80,7 +80,8 @@ This logs every new object and every changed attribute in the domain, which is t
 
 - Without the auditing entries, the three directory rules see nothing. Event 4741 still shows a new account ending in `$`, but not that it is a dMSA.
 - Many attack tools write the link and the state in the same request that creates the dMSA. The recording shows that Windows logs the state of a new dMSA, so the state rule should still work. Whether it logs the link then is not tested, so do not rely on the link rule alone.
-- An attacker who takes over a dMSA that has already replaced an account does not need to write any of this. Only the logon rule can catch that.
+- An attacker who takes over a dMSA that has already replaced an account does not need to write any of this. Only the logon rule could alert then, and only if the replaced account was in one of its three groups. It would also alert on the dMSA's normal logons, so the takeover does not stand out.
+- The recorded attack is from before the August 2025 fix. The rules have not been tested on an attack against a patched domain controller.
 - Event 4627 is written on the computer that was logged on to. If only the domain controllers log it, a logon to another server is missed.
 - The logon rule misses links to accounts outside the three groups, such as a backup account. It finds the groups by the end of their ID in `GroupMembership`: `-512}` is Domain Admins, `-518}` Schema Admins and `-519}` Enterprise Admins. Some tools show names instead. If yours does, search for the names.
 - The attacker can also request the linked account's password hashes without logging on anywhere. Only the directory rules can catch that.
@@ -95,9 +96,11 @@ This logs every new object and every changed attribute in the domain, which is t
    Get-ADServiceAccount <name> -Properties msDS-ManagedAccountPrecededByLink
    ```
 
+   If the dMSA or its link is already gone, look for event 5136 with one of the two link attributes. `AttributeValue` shows the other account.
+
 3. If the linked account is a domain administrator, assume the domain is compromised and start your recovery plan.
 4. Look for logons by the dMSA in events 4624 and 4627.
-5. If the change was not planned, disable the dMSA, clear both link attributes and reset the linked account's password.
+5. If the change was not planned, note the current values as evidence. Then disable the dMSA and clear both link attributes. On the linked account, also clear `msDS-SupersededServiceAccountState` if it is set. Reset that account's password last.
 6. Find out why the person could create objects there, and remove that right.
 
 ## Fix

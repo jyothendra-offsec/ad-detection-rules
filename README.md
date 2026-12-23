@@ -22,7 +22,7 @@ Windows domains use two logon protocols. Kerberos, the default, gives out ticket
 | [AD CS relay](docs/adcs-relay.md) | T1557.001, T1649 | [NTLM and certificate](rules/adcs_relay_ntlm_and_certificate.yml) | The same computer account also used NTLM within 15 minutes | High |
 | [dMSA abuse](docs/dmsa-abuse.md) | T1136.002 | [Created](rules/dmsa_created.yml) | Someone creates a delegated managed service account (dMSA) | Medium |
 | [dMSA abuse](docs/dmsa-abuse.md) | T1098 | [Linked to an account](rules/dmsa_linked_to_account.yml) | A dMSA is linked to another account | Medium |
-| [dMSA abuse](docs/dmsa-abuse.md) | T1098 | [State written](rules/dmsa_state_written.yml) | Someone marks a dMSA as migrated by hand | High |
+| [dMSA abuse](docs/dmsa-abuse.md) | T1098 | [State written](rules/dmsa_state_written.yml) | Someone marks a dMSA as migrated | High |
 | [dMSA abuse](docs/dmsa-abuse.md) | T1098 | [Logon as domain admin](rules/dmsa_admin_logon.yml) | A computer or managed service account logs on with a domain admin group | High |
 
 The guides use the field names from the **Details** tab of Event Viewer. The **General** tab uses other labels, for example "Account Name" for `TargetUserName`.
@@ -139,7 +139,7 @@ python3 tests/test_recorded.py
 | NTLM spraying, 2 recordings | Detected in both |
 | AD CS relay of a domain controller, 1 recording | Detected by both rules |
 | dMSA abuse: 1 logon after a real attack, and 1 set of the same directory changes made by an administrator | Detected in both |
-| A planned dMSA migration with Microsoft's own commands | Medium alerts only, as intended |
+| A planned dMSA migration with Microsoft's own commands | Medium alerts only. The recording does not show the last step, so a real migration may trigger State written too |
 | 54 wrong passwords for one user | No alert, as intended: one account is not spraying |
 | BloodHound, a tool that maps Active Directory, asking for tickets to 16 computers | No alert, as intended: computer passwords are too long to guess |
 

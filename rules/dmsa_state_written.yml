@@ -1,10 +1,10 @@
-title: dMSA Marked as Migrated by a Direct Write
+title: dMSA Marked as Migrated
 id: b5439067-a9e1-47ac-b45c-1278ad9f0214
 status: experimental
 description: |
-    Detects a delegated managed service account (dMSA) whose migration state is set to 2, "completed", by writing the attribute.
+    Detects a delegated managed service account (dMSA) whose migration state is set to 2, "completed".
     The BadSuccessor attack does this so that the dMSA gets the rights of the account it is linked to.
-    In a recorded migration with Microsoft's own commands, this write did not appear in the log.
+    A planned migration with Microsoft's own commands also ends with state 2, so check who made the change.
 references:
     - https://www.akamai.com/blog/security-research/abusing-dmsa-for-privilege-escalation-in-active-directory
     - https://learn.microsoft.com/en-us/windows-server/identity/ad-ds/manage/delegated-managed-service-accounts/delegated-managed-service-accounts-overview
@@ -26,6 +26,6 @@ detection:
         OperationType: '%%14674' # value added
     condition: selection
 falsepositives:
+    - The last step of a planned migration
     - An administrator who sets the state by hand
-    - The last step of a planned migration, if your Windows version logs it
 level: high
