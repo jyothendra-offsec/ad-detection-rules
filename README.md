@@ -53,7 +53,7 @@ sigma convert -t splunk --without-pipeline rules/kerberoasting_rc4.yml
 
 `--without-pipeline` keeps the Windows field names as they are. If your tool renames them, use its pipeline instead. Test the query on your own data and add your known exceptions before you turn on alerts.
 
-Not every converter can handle rules that count events, such as the spraying rules. I converted every rule on 2026-12-23:
+Not every converter can handle rules that count events, such as the spraying rules. Checked on 2026-12-23 by converting every rule:
 
 | Tool | Rules that match one event | Rules that count events |
 |---|---|---|
@@ -70,7 +70,15 @@ pip install sigma-cli pysigma-backend-kusto==1.0.1
 
 ## Tests
 
-Both tests convert each rule to SQL and run it on a list of events.
+Both tests convert each rule to SQL and run it on a list of events. You need Python 3.11 or newer. Work in a virtual environment; Kali, Debian and Ubuntu refuse `pip install` outside one.
+
+```bash
+python3 -m venv .venv
+```
+
+```bash
+source .venv/bin/activate
+```
 
 ```bash
 pip install -r requirements.txt
