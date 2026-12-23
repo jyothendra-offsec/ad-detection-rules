@@ -1,4 +1,4 @@
-# Public recordings of real attacks, used by test_recorded.py.
+# Public recordings from labs, used by test_recorded.py.
 # Every source is fixed to one commit and every file to one SHA-256.
 # "alerts" lists the rules that must alert. All other rules must stay silent.
 # "after" and "until" use only part of a recording.

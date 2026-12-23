@@ -25,7 +25,7 @@ In the recorded attack, the certificate was used 17 seconds after the first rela
 
 **[NTLM and certificate](../rules/adcs_relay_ntlm_and_certificate.yml)** alerts when the same computer account logs on with NTLM and gets a ticket with a certificate within 15 minutes. It is more certain but misses more, so use both rules.
 
-A list of your domain controllers and their addresses makes this stronger: alert whenever a domain controller's account gets a ticket from any other address. SigmaHQ has [a rule for this](https://github.com/SigmaHQ/sigma/blob/7e5653f48a85fd2e12f79f2ead7451776e49dce0/rules-placeholder/windows/builtin/security/win_security_dc_machine_accoutn_tgt_non_dc_ip.yml) that you fill in with your own list.
+A list of your domain controllers and their addresses makes this stronger: alert whenever a domain controller's account gets a ticket from any other address. SigmaHQ has [a rule for this](https://github.com/SigmaHQ/sigma/blob/7e5653f48a85fd2e12f79f2ead7451776e49dce0/rules-placeholder/windows/builtin/security/win_security_dc_machine_accoutn_tgt_non_dc_ip.yml) that you fill in with your own list. Enter each address twice, with and without `::ffff:` in front, because Windows can log both forms.
 
 ## False positives
 
@@ -33,26 +33,28 @@ A list of your domain controllers and their addresses makes this stronger: alert
 - Some companies give computers certificates, for example for Wi-Fi (802.1X). Those computers can trigger the first rule.
 - Services that run as Local System use the computer's NTLM logon when they connect by IP address. This only matters for the second rule, and only if the computer also uses a certificate.
 
-If ordinary computers cause many alerts, look at `CertIssuerName` and `CertSerialNumber` to see which case it is. Leave out those computers, never your domain controllers.
+If ordinary computers cause many alerts, look at `CertIssuerName` and `CertSerialNumber` to see which case it is. A self-made certificate does not prove that a logon is harmless: an attacker who can change a computer account can add their own key to it (Shadow Credentials). Check `IpAddress` too. Leave a computer out of the first rule only, and never leave out a domain controller.
 
 ## Blind spots
 
 - Attackers can also relay Kerberos instead of NTLM. That leaves no event 4776, but the first rule still works.
 - A certificate used more than 15 minutes later is missed by the second rule. Certificates usually last a year.
 - Some converters, including Splunk, compare events in fixed 15-minute blocks. If a block edge falls between the two events, the second rule can miss them.
-- A certificate used over LDAPS, the encrypted directory connection, leaves no event 4768, so both rules miss it. Look for event 4624, a successful logon, where a domain controller logs on from an address that is not its own.
+- A certificate used over LDAPS, the encrypted directory connection, leaves no event 4768, so both rules miss it. Event 4624, a successful logon, may show a domain controller logging on from an address that is not its own. That is not tested here, and the address can be empty.
+- Both rules ignore requests that a domain controller sends to itself (`::1` and `127.0.0.1`), so they miss a certificate used on the domain controller itself.
 - Relayed user accounts are not covered. Smart cards and Windows Hello create the same events for users.
 - Names can differ in case between the two events, such as `DC01$` and `dc01$`. If your tool treats these as different, convert them to lower case first.
 
 ## When it alerts
 
 1. Compare `IpAddress` in event 4768 with the computer's real address, ignoring a leading `::ffff:`. A different address usually means someone else used the certificate.
-2. On the server that hosts `/certsrv`, look in the IIS log for a `POST` to `/certsrv/certfnsh.asp` by that computer account. Computers do not normally use this page. The `c-ip` value on the same line is the address of the relay. The log is in `C:\inetpub\logs\LogFiles` by default, with times in UTC.
-3. On the certificate server, open the Certification Authority console (`certsrv.msc`) and find `CertSerialNumber` under Issued Certificates.
-4. Revoke that certificate there and publish a new revocation list. Domain controllers may accept the certificate until they fetch the new list.
-5. Then reset the computer's password. The certificate also gives the attacker the password hash, so you need both steps.
-6. Look for logons by that account from the same address (event 4624), then for event 4662 with the same logon ID. That is a sign of DCSync. Domain controllers also write event 4662 in normal work, and without an auditing entry on the domain it may be missing.
-7. If the account is a domain controller, assume every password hash was copied and start your domain recovery plan.
+2. On the server that hosts `/certsrv`, look in the IIS log for a `POST` to `/certsrv/certfnsh.asp` by that computer account. Computers do not normally use this page. The `c-ip` value on the same line is the address of the relay. The log is in `C:\inetpub\logs\LogFiles` by default, with times in UTC. If there is no such line, the certificate may have been obtained another way, so continue with step 3.
+3. On the certificate server, open the Certification Authority console (`certsrv.msc`) and find `CertSerialNumber` under Issued Certificates. Also look for other certificates issued to the same account since the attack began. If the certificate is not listed, it may be self-made: check `msDS-KeyCredentialLink` on the account for a key you do not know, and remove it.
+4. Revoke every certificate you cannot explain and publish a new revocation list. Domain controllers may accept them until they fetch the new list.
+5. Then reset the computer's password, because the certificate also gives the attacker the password hash. Run `netdom resetpwd` on that computer. Windows also keeps the previous password, so run it a second time after the first change has reached all domain controllers. Do not use "Reset Account" in Active Directory Users and Computers, which can cut the computer off from the domain. For a domain controller, follow [Microsoft's steps](https://learn.microsoft.com/en-us/troubleshoot/windows-server/windows-security/use-netdom-reset-domain-controller-password).
+6. Isolate the machine at the source address. A ticket the attacker already has can keep working after the reset, for 10 hours by default and longer if it is renewed.
+7. Look for logons by that account from the same address (event 4624), then for event 4662 with the same logon ID. That is a sign of DCSync. Domain controllers also write event 4662 in normal work, and without an auditing entry on the domain it may be missing.
+8. If the account is a domain controller, assume every password hash was copied and start your domain recovery plan.
 
 ## Fix
 

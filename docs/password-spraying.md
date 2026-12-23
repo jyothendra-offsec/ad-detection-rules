@@ -45,7 +45,7 @@ Do not exclude a shared server completely, because attackers spray through them 
 
 ## When it alerts
 
-1. What is the source? A shared server needs its own logs checked to find the real client.
+1. What is the source? A shared server needs its own logs checked to find the real client. For NTLM the workstation name can be fake. Turn on the policy `Network security: Restrict NTLM: Audit NTLM authentication in this domain`. From then on, event 8004 on the domain controller names the server that the client connected to, and you can look for the client in that server's log.
 2. Did any account log on successfully from the same source during or after the failures? Look for 4768 or 4776 with status `0x0`. That account's password was probably guessed, unless event 4768 shows `PreAuthType` `0`. Then the account has preauthentication turned off, and no password was checked.
 3. Do the account names follow a list, such as alphabetical order? Do any not exist?
 4. Reset the password of any account that succeeded, end its sessions and check what it did next. Then block or isolate the source.
