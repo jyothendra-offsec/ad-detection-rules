@@ -38,6 +38,7 @@ Do not exclude a shared server completely, because attackers spray through them 
 - Spraying from many addresses is counted separately for each one.
 - Windows can log one client as both `10.0.0.5` and `::ffff:10.0.0.5`. The rule counts these as two sources. If your tool can, remove the `::ffff:` prefix first.
 - The attacker's tool chooses the workstation name in event 4776, so it can be fake, empty or different each time. The tests include a changing name.
+- NetExec, a common spraying tool, leaves the workstation name empty. Splunk and some other tools leave out events that have no value in the field they group by. Fill an empty `Workstation` with a fixed word before you count.
 - Accounts that are already locked or disabled return other status codes and are not counted.
 - Some converters, including Splunk, count in fixed ten-minute blocks. A burst that crosses a block edge can be split and missed.
 - Attempts against Microsoft Entra ID or other cloud logons do not appear in these logs.
@@ -45,10 +46,10 @@ Do not exclude a shared server completely, because attackers spray through them 
 ## When it alerts
 
 1. What is the source? A shared server needs its own logs checked to find the real client.
-2. Did any account log on successfully from the same source during or after the failures? Look for 4768 or 4776 with status `0x0`. That account's password was probably guessed.
+2. Did any account log on successfully from the same source during or after the failures? Look for 4768 or 4776 with status `0x0`. That account's password was probably guessed, unless event 4768 shows `PreAuthType` `0`. Then the account has preauthentication turned off, and no password was checked.
 3. Do the account names follow a list, such as alphabetical order? Do any not exist?
 4. Reset the password of any account that succeeded, end its sessions and check what it did next. Then block or isolate the source.
 
 ## Fix
 
-Block common and leaked passwords, for example with Microsoft Entra Password Protection for on-premises AD. Require multifactor authentication on everything reachable from the internet. Keep a lockout policy, but do not rely on it: spraying is designed to stay under it.
+Block common passwords, for example with Microsoft Entra Password Protection for on-premises AD. It does not check lists of leaked passwords, so that needs another tool. Require multifactor authentication on everything reachable from the internet. Keep a lockout policy, but do not rely on it: spraying is designed to stay under it.

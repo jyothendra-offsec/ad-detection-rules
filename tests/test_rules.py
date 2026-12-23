@@ -50,14 +50,15 @@ CASES = {
         ("RC4 request that failed", False, [tgs("svc_web_lab", enc=RC4, status="0xe")]),
     ],
     "kerberoasting_many_services.yml": [
-        ("5 services in 4 minutes, AES", True, [tgs(f"svc_{i}", i) for i in range(5)]),
+        ("5 services in just under 5 minutes, AES", True, [tgs(f"svc_{i}", i * 1.2) for i in range(5)]),
         ("4 services in 3 minutes", False, [tgs(f"svc_{i}", i) for i in range(4)]),
+        ("4 services and krbtgt", False, [tgs(name) for name in ("svc_0", "svc_1", "svc_2", "svc_3", "krbtgt")]),
         ("same service 20 times", False, [tgs("svc_web_lab", i / 10) for i in range(20)]),
         ("5 users, one service each", False, [tgs(f"svc_{i}", user=f"user{i}") for i in range(5)]),
         ("5 computer accounts", False, [tgs(f"SRV0{i}$") for i in range(5)]),
         ("5 requests that failed", False, [tgs(f"svc_{i}", status="0x7") for i in range(5)]),
-        ("requests made by a computer", False, [tgs(f"svc_{i}", user="WS01$") for i in range(5)]),
-        ("blind spot: 5 services in 40 minutes", False, [tgs(f"svc_{i}", i * 10) for i in range(5)]),
+        ("blind spot: requests by a computer", False, [tgs(f"svc_{i}", user="WS01$") for i in range(5)]),
+        ("blind spot: 5 services in 6 minutes", False, [tgs(f"svc_{i}", i * 1.5) for i in range(5)]),
         ("blind spot: new address each time", False, [tgs(f"svc_{i}", ip=f"::ffff:10.77.30.{i}") for i in range(5)]),
     ],
     "asrep_roasting.yml": [
@@ -67,7 +68,7 @@ CASES = {
         ("request that failed", False, [tgt(0, status="0x19")]),
     ],
     "password_spraying_kerberos.yml": [
-        ("10 accounts in 9 minutes", True, [krb_fail(f"user{i}", i) for i in range(10)]),
+        ("10 accounts in just under 10 minutes", True, [krb_fail(f"user{i}", i * 1.1) for i in range(10)]),
         ("10 unknown users", True, [krb_fail(f"guess{i}", number=4768, status="0x6") for i in range(10)]),
         ("5 wrong passwords, 5 unknown users", True,
          [krb_fail(f"user{i}") for i in range(5)] + [krb_fail(f"guess{i}", 1, 4768, "0x6") for i in range(5)]),
@@ -77,30 +78,32 @@ CASES = {
          [krb_fail(f"user{i}", ip=f"::ffff:10.77.30.{100 + i}") for i in range(10)]),
         ("10 computer accounts", False, [krb_fail(f"PC{i}$") for i in range(10)]),
         ("10 successful logons", False, [krb_fail(f"user{i}", number=4768, status="0x0") for i in range(10)]),
-        ("blind spot: 10 locked accounts", False, [krb_fail(f"user{i}", status="0x12") for i in range(10)]),
-        ("blind spot: 10 accounts in 90 minutes", False, [krb_fail(f"user{i}", i * 10) for i in range(10)]),
+        ("blind spot: 10 locked accounts", False,
+         [krb_fail(f"user{i}", number=number, status="0x12") for i in range(10) for number in (4768, 4771)]),
+        ("blind spot: 10 accounts in 11 minutes", False, [krb_fail(f"user{i}", i * 11 / 9) for i in range(10)]),
         ("blind spot: address logged in two formats", False,
          [krb_fail(f"user{i}", ip=LAB if i % 2 else LAB.removeprefix("::ffff:")) for i in range(10)]),
     ],
     "password_spraying_ntlm.yml": [
-        ("10 accounts in 9 minutes", True, [ntlm_fail(f"user{i}", i) for i in range(10)]),
+        ("10 accounts in just under 10 minutes", True, [ntlm_fail(f"user{i}", i * 1.1) for i in range(10)]),
         ("10 unknown users", True, [ntlm_fail(f"guess{i}", status="0xc0000064") for i in range(10)]),
         ("9 accounts", False, [ntlm_fail(f"user{i}") for i in range(9)]),
         ("one account, 30 failures", False, [ntlm_fail("alice.lab", i / 10) for i in range(30)]),
         ("10 computer accounts", False, [ntlm_fail(f"PC{i}$") for i in range(10)]),
         ("10 successful logons", False, [ntlm_fail(f"user{i}", status="0x0") for i in range(10)]),
         ("blind spot: 10 locked accounts", False, [ntlm_fail(f"user{i}", status="0xc0000234") for i in range(10)]),
-        ("blind spot: 10 accounts in 90 minutes", False, [ntlm_fail(f"user{i}", i * 10) for i in range(10)]),
+        ("blind spot: 10 accounts in 11 minutes", False, [ntlm_fail(f"user{i}", i * 11 / 9) for i in range(10)]),
         ("blind spot: new workstation name each time", False,
          [ntlm_fail(f"user{i}", host=f"FAKE{i}") for i in range(10)]),
     ],
 }
 
 failed = 0
-untested = {p.name for p in RULES.glob("*.yml")} - CASES.keys()
+tested = {name for name, cases in CASES.items() if {expected for _, expected, _ in cases} == {True, False}}
+untested = {p.name for p in RULES.glob("*.yml")} - tested
 for name in sorted(untested):
     failed += 1
-    print(f"FAIL  {name} has no test cases")
+    print(f"FAIL  {name} needs a case that alerts and one that does not")
 for rule_file, cases in CASES.items():
     print(rule_file)
     # Everything that alerts must stay silent when it is logged under another event ID.

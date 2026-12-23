@@ -29,4 +29,5 @@ detection:
     condition: selection and not 1 of filter_main_*
 falsepositives:
     - Old applications or service accounts that still need RC4
+    - Any service account without an AES setting, if the domain controller lacks the 2026 updates that stop RC4 by default
 level: medium

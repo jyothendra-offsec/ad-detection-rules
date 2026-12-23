@@ -2,24 +2,28 @@
 
 Sigma rules for common Active Directory attacks. Each rule comes with a short explanation, known false positives, known blind spots and a test.
 
-[Sigma](https://sigmahq.io) is a vendor-neutral format for detection rules. You write a rule once and convert it for Splunk, Elastic, Microsoft Sentinel and other tools.
+[Sigma](https://sigmahq.io) is a vendor-neutral format for detection rules. You write a rule once and convert it for Splunk, Elastic and other tools.
 
 > [!NOTE]
 > Every rule is tested on public event logs, recorded while the attack ran in a lab ([results](#tests)). None has run on a production network yet, so all are marked `experimental`.
 
 ## Rules
 
-| Attack | ATT&CK | Rule | Alerts when | Level |
+Windows domains use two logon protocols. Kerberos, the default, gives out tickets that prove who an account is. NTLM is the older one.
+
+| Attack | [MITRE ATT&CK](https://attack.mitre.org) ID | Rule | Alerts when | Level |
 |---|---|---|---|---|
-| [Kerberoasting](docs/kerberoasting.md) | T1558.003 | [RC4 ticket](rules/kerberoasting_rc4.yml) | A user-run service gets an RC4 ticket | Medium |
+| [Kerberoasting](docs/kerberoasting.md) | T1558.003 | [RC4 ticket](rules/kerberoasting_rc4.yml) | Someone gets a ticket with weak RC4 encryption for a service that runs under a user account | Medium |
 | [Kerberoasting](docs/kerberoasting.md) | T1558.003 | [Many services](rules/kerberoasting_many_services.yml) | One account requests tickets for 5 services in 5 minutes | High |
-| [AS-REP roasting](docs/asrep-roasting.md) | T1558.004 | [No preauthentication](rules/asrep_roasting.yml) | A ticket is issued without preauthentication | High |
+| [AS-REP roasting](docs/asrep-roasting.md) | T1558.004 | [No preauthentication](rules/asrep_roasting.yml) | A domain controller issues a ticket without checking the password first | High |
 | [Password spraying](docs/password-spraying.md) | T1110.003 | [Kerberos](rules/password_spraying_kerberos.yml) | One address fails logons for 10 accounts in 10 minutes | High |
 | [Password spraying](docs/password-spraying.md) | T1110.003 | [NTLM](rules/password_spraying_ntlm.yml) | One workstation fails logons for 10 accounts in 10 minutes | High |
 
+The guides use the field names from the **Details** tab of Event Viewer. The **General** tab uses other labels, for example "Account Name" for `TargetUserName`.
+
 ## Log requirements
 
-On every domain controller, turn on:
+On every domain controller, open PowerShell as administrator and turn on:
 
 ```powershell
 auditpol /set /subcategory:"Kerberos Authentication Service" /success:enable /failure:enable
@@ -33,11 +37,16 @@ auditpol /set /subcategory:"Kerberos Service Ticket Operations" /success:enable
 auditpol /set /subcategory:"Credential Validation" /success:enable /failure:enable
 ```
 
-These set the local policy, which a domain GPO can override. In production, set them in a GPO. Send the Security log from all domain controllers to one place; an attacker's requests can land on any of them.
+These commands set the local policy, which a domain GPO can override. In production, use a GPO instead. The settings are under Computer Configuration > Policies > Windows Settings > Security Settings > Advanced Audit Policy Configuration.
+
+> [!CAUTION]
+> Put every audit setting you still need in that GPO. Windows clears the existing audit settings before it applies the GPO, including ones that are on by default, such as `Logon`.
+
+Send the Security log from all domain controllers to one place; an attacker's requests can land on any of them.
 
 ## Use a rule
 
-Install the converter and the plugin for your tool. This example uses Splunk:
+Download this repository and open a terminal in its folder. Create a virtual environment as shown under [Tests](#tests). Then install the converter and the plugin for your tool. This example uses Splunk:
 
 ```bash
 pip install sigma-cli
@@ -51,26 +60,40 @@ sigma plugin install splunk
 sigma convert -t splunk --without-pipeline rules/kerberoasting_rc4.yml
 ```
 
-`--without-pipeline` keeps the Windows field names as they are. If your tool renames them, use its pipeline instead. Test the query on your own data and add your known exceptions before you turn on alerts.
+`--without-pipeline` keeps the Windows field names as they are. If your tool uses other names, replace it with `-p splunk_windows` for Splunk or `-p ecs_windows` for Elastic.
 
-Not every converter can handle rules that count events, such as the spraying rules. Checked on 2026-12-23 by converting every rule:
+Test the query on your own data before you turn on alerts. To leave out a known exception, add a filter to the rule and end the condition like this:
 
-| Tool | Rules that match one event | Rules that count events |
-|---|---|---|
-| Splunk (`splunk`) | Works | Works |
-| Elastic (`esql`) | Works | Works |
-| Grafana Loki (`loki`) | Works | Works |
-| Microsoft Sentinel (`kusto`) | Works, see below | Not supported |
+```yaml
+    filter_main_known:
+        TargetUserName: 'svc_old_app'
+    condition: selection and not 1 of filter_main_*
+```
 
-The Sentinel converter does not work with the newest `sigma-cli` yet. Install it in its own virtual environment, and pip picks matching versions:
+If the condition does not mention the filter, the converter ignores it without an error.
+
+### Which tools work
+
+Three rules count events: Many services and both password spraying rules. Not every converter can handle those. Checked on 2026-12-23 by converting every rule:
+
+| Tool | Name in `sigma-cli` | Rules that match one event | Rules that count events |
+|---|---|---|---|
+| Splunk | `splunk` | Works | Works |
+| Elastic | `esql`, from the plugin `elasticsearch` | Works | Works |
+| Grafana Loki | `loki` | Works | Works |
+| Microsoft Sentinel | `kusto` | Needs work by hand | Not supported |
+
+The Sentinel converter does not work with the newest `sigma-cli`. Install it in its own virtual environment, and pip picks matching versions:
 
 ```bash
 pip install sigma-cli pysigma-backend-kusto==1.0.1
 ```
 
+Its output is only a condition. Put `SecurityEvent | where` in front of it. That table has no column for some fields, such as `TicketEncryptionType` and `PreAuthType`; read those from its `EventData` column first.
+
 ## Tests
 
-Both tests convert each rule to SQL and run it on a list of events. You need Python 3.11 or newer. Work in a virtual environment; Kali, Debian and Ubuntu refuse `pip install` outside one.
+Both tests convert each rule to SQL and run it on a list of events. You need Python 3.11 or newer. Kali, Debian and Ubuntu refuse `pip install` outside a virtual environment, so create one first:
 
 ```bash
 python3 -m venv .venv
@@ -84,13 +107,15 @@ source .venv/bin/activate
 pip install -r requirements.txt
 ```
 
-**Made-up events.** Small cases that check each part of a rule, including its known blind spots. Every rule needs at least one case that alerts and one that does not.
+On Windows, use Command Prompt, type `python` instead of `python3`, and run `.venv\Scripts\activate` as the second command.
+
+**Made-up events.** Small cases that check every condition of a rule and some of its known blind spots. Every rule needs at least one case that alerts and one that does not.
 
 ```bash
 python3 tests/test_rules.py
 ```
 
-**Recorded attacks.** Public event logs from other people's labs. The first run downloads 33 MB. [recordings.yml](tests/recordings.yml) lists every source.
+**Recorded attacks.** Public event logs from other people's labs. The first run downloads 2 MB. [recordings.yml](tests/recordings.yml) lists every source.
 
 ```bash
 python3 tests/test_recorded.py
@@ -100,15 +125,16 @@ python3 tests/test_recorded.py
 |---|---|
 | Kerberoasting, 3 recordings | Detected in all 3 |
 | AS-REP roasting, 2 recordings | Detected in both |
-| Kerberos spraying and user enumeration, 4 recordings | Detected in 3. Missed 1, where only 9 accounts failed and the limit is 10 |
+| Kerberos spraying, 4 recordings | Detected in 3. Missed 1, where only 9 accounts failed and the limit is 10 |
 | NTLM spraying, 2 recordings | Detected in both |
-| 54 wrong passwords for one user | No alert, as intended |
-| BloodHound asking for tickets to 16 computers | No alert, as intended |
-| A small domain over 32 hours, 62,031 events | No alert |
+| 54 wrong passwords for one user | No alert, as intended: one account is not spraying |
+| BloodHound, a tool that maps Active Directory, asking for tickets to 16 computers | No alert, as intended: computer passwords are too long to guess |
+
+None of these recordings shows a busy network at work, so how often the rules alert on normal activity is untested.
 
 ## Planned
 
 - AD CS relay (T1557.001)
 - dMSA abuse
 
-To produce real logs for these rules, use the [Active Directory Security Assessment Lab](https://github.com/jyothendra-offsec/active-directory-security-assessment). Test only on systems you own or have written permission to test.
+The [Active Directory Security Assessment Lab](https://github.com/jyothendra-offsec/active-directory-security-assessment) can produce your own logs for Kerberoasting and password spraying. Test only on systems you own or have written permission to test.

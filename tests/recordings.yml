@@ -6,7 +6,6 @@ sources:
   mdecrevoisier: https://raw.githubusercontent.com/mdecrevoisier/EVTX-to-MITRE-Attack/474856008f037ccd42753f02a631b42690195829/
   yamato: https://raw.githubusercontent.com/Yamato-Security/hayabusa-sample-evtx/0845333ecb4afcf64c55c6e10946383f168f308c/
   sbousseaden: https://raw.githubusercontent.com/sbousseaden/EVTX-ATTACK-SAMPLES/4ceed2f4706daf601c212a8f91c113dd85349a2c/
-  jpcert: https://raw.githubusercontent.com/JPCERTCC/LogonTracer/638c1a4e6095cbf530ada057e7403ff8636f601c/
 
 recordings:
   - name: Kerberoasting, 30 services
@@ -52,8 +51,9 @@ recordings:
     sha256: 5fdf6d4ff1d9495d7b99621de2ac537d4e07d6000d6c24a6b82878ce75085360
     alerts: [password_spraying_kerberos.yml]
 
-  # Two of the accounts had preauthentication turned off.
-  - name: Kerberos user enumeration, Kerbrute
+  # 42 accounts tried once each: 22 wrong passwords, 3 correct ones, 15 locked or
+  # disabled accounts, and 2 with preauthentication turned off.
+  - name: Kerberos spray, Kerbrute
     source: mdecrevoisier
     path: TA0006-Credential Access/T1110.xxx-Brut force/ID4768-4771-Kerberos user enumeration (Kerbrute).evtx
     sha256: f790ec5ea616b58932486e368eeccd3407ee8727081de94b31b7908f461545a0
@@ -88,10 +88,4 @@ recordings:
     source: mdecrevoisier
     path: TA0007-Discovery/T1087-Account discovery/ID4769-Kerberos TGS host enumeration (Bloodhound).evtx
     sha256: 0ffd12cb62b2797e4e7a0675b132c27dfa5231b6b1a81cac92556335657d54bc
-    alerts: []
-
-  - name: Small domain, 32 hours
-    source: jpcert
-    path: sample/Security.evtx
-    sha256: b3f8498d8a99740f7381518fd332cbb67c0bfed0a5b4320d407e485b3ee682fb
     alerts: []

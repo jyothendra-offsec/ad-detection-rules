@@ -22,13 +22,14 @@ Normal use of a service creates the same event. The rules look for what is unusu
 
 ## The rules
 
-**[RC4 ticket](../rules/kerberoasting_rc4.yml)** alerts when a user-run service gets an RC4 ticket. RC4 tickets are much faster to crack than AES ones. Microsoft is [removing RC4 as a default](https://support.microsoft.com/help/5073381) on domain controllers during 2026, so on patched systems an RC4 ticket should become rare.
+**[RC4 ticket](../rules/kerberoasting_rc4.yml)** alerts when someone gets an RC4 ticket for a service that runs under a user account. RC4 tickets are much faster to crack than AES ones. Microsoft is [removing RC4 as a default](https://support.microsoft.com/help/5073381) on domain controllers during 2026, so on patched systems an RC4 ticket should become rare.
 
 **[Many services](../rules/kerberoasting_many_services.yml)** alerts when one account, from one address, gets tickets for five or more user-run services within five minutes. It ignores the encryption type, so it also catches AES requests. In one recorded attack, Rubeus requested tickets for 30 services in two seconds. The limit of five is a starting point; compare it with a normal week in your own logs.
 
 ## False positives
 
 - Old applications that still need RC4
+- Any service account without an AES setting, if the domain controller does not have the 2026 updates yet. RC4 is the default there, so expect many alerts from the first rule
 - Vulnerability scanners, inventory tools and monitoring accounts
 - An administrator opening many internal applications at once
 
@@ -38,6 +39,7 @@ Normal use of a service creates the same event. The rules look for what is unusu
 - Slow requests stay under the five-minute limit. The tests include this case.
 - Some converters, including Splunk, count in fixed five-minute blocks. A burst that crosses a block edge can be split and missed.
 - Requests split across several accounts or addresses are counted separately.
+- The second rule ignores requests made by computer accounts. An attacker who runs as Local System uses the computer's account, so AES requests from there trigger neither rule.
 
 A decoy account helps with all of these: create a user with an SPN and a long random password that nothing uses, and alert on any 4769 for it.
 
