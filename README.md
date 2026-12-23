@@ -72,7 +72,9 @@ Test the query on your own data before you turn on alerts. To leave out a known 
         IpAddress: '::ffff:10.0.0.5'
 ```
 
-Copy the values exactly as your own events show them. The condition must end with `and not 1 of filter_main_*`, so add that if it is missing. Without it, the converter ignores the filter and shows no error.
+Copy the values exactly as your own events show them. For Elastic, write the address line as `IpAddress|cidr: '10.0.0.5/32'`, because Elastic stores addresses in their own type and without `::ffff:`.
+
+The condition must end with `and not 1 of filter_main_*`, so add that if it is missing. Without it, the converter ignores the filter and shows no error.
 
 ### Which tools work
 
