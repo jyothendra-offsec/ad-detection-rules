@@ -50,6 +50,27 @@ def ntlm_fail(user, minute=0, status="0xc000006a", host="AUDIT01"):
     return event(4776, minute, TargetUserName=user, Status=status, Workstation=host)
 
 
+def created(object_class):
+    """Event 5137: a directory object was created."""
+    return event(5137, ObjectClass=object_class)
+
+
+ADDED, REMOVED = "%%14674", "%%14675"
+
+
+def change(attribute, value, operation=ADDED):
+    """Event 5136: an attribute of a directory object was changed."""
+    return event(5136, AttributeLDAPDisplayName=attribute, AttributeValue=value, OperationType=operation)
+
+
+DOMAIN = "S-1-5-21-1111111111-2222222222-3333333333"
+
+
+def member_logon(user, *groups):
+    """Event 4627: the groups of an account that logged on."""
+    return event(4627, TargetUserName=user, GroupMembership="".join(f"\n\t\t%{{{group}}}" for group in groups))
+
+
 # rule file: [(case, should it alert, events)]
 CASES = {
     "kerberoasting_rc4.yml": [
@@ -104,6 +125,35 @@ CASES = {
         ("password ticket after NTLM", False, [ntlm("DC01$"), cert_tgt(minute=1, preauth=2)]),
         ("user with a smart card", False, [ntlm("alice.lab"), cert_tgt("alice.lab", 1)]),
         ("blind spot: certificate after 16 minutes", False, [ntlm("DC01$"), cert_tgt(minute=16)]),
+    ],
+    "dmsa_created.yml": [
+        ("new dMSA", True, [created("msDS-DelegatedManagedServiceAccount")]),
+        ("new group managed service account", False, [created("msDS-GroupManagedServiceAccount")]),
+        ("new user", False, [created("user")]),
+    ],
+    "dmsa_linked_to_account.yml": [
+        ("link written on the dMSA", True, [change("msDS-ManagedAccountPrecededByLink", "CN=Administrator")]),
+        ("link written on the other account", True, [change("msDS-SupersededManagedAccountLink", "CN=new_dmsa")]),
+        ("link removed", False, [change("msDS-ManagedAccountPrecededByLink", "CN=Administrator", REMOVED)]),
+        ("other attribute of a dMSA", False, [change("description", "web server")]),
+    ],
+    "dmsa_state_written.yml": [
+        ("state 2 written on a dMSA", True, [change("msDS-DelegatedMSAState", "2")]),
+        ("state 0, new dMSA", False, [change("msDS-DelegatedMSAState", "0")]),
+        ("state 1, migration started", False, [change("msDS-DelegatedMSAState", "1")]),
+        ("state 3, standalone dMSA", False, [change("msDS-DelegatedMSAState", "3")]),
+        ("state 2 removed", False, [change("msDS-DelegatedMSAState", "2", REMOVED)]),
+        ("state 2 on the replaced account", False, [change("msDS-SupersededServiceAccountState", "2")]),
+        ("other attribute with the value 2", False, [change("description", "2")]),
+    ],
+    "dmsa_admin_logon.yml": [
+        ("dMSA with Domain Admins", True, [member_logon("new_dmsa$", f"{DOMAIN}-515", f"{DOMAIN}-512")]),
+        ("dMSA with Schema Admins", True, [member_logon("new_dmsa$", f"{DOMAIN}-518")]),
+        ("dMSA with Enterprise Admins", True, [member_logon("new_dmsa$", f"{DOMAIN}-519")]),
+        ("domain controller", False, [member_logon("DC01$", "S-1-5-32-544", f"{DOMAIN}-516", "S-1-5-9")]),
+        ("group number that starts with 512", False, [member_logon("SRV01$", f"{DOMAIN}-5120")]),
+        ("domain administrator", False, [member_logon("Administrator", f"{DOMAIN}-512")]),
+        ("blind spot: linked to a backup account", False, [member_logon("new_dmsa$", "S-1-5-32-551")]),
     ],
     "password_spraying_kerberos.yml": [
         ("10 accounts in just under 10 minutes", True, [krb_fail(f"user{i}", i * 1.1) for i in range(10)]),

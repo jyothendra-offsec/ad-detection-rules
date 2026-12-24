@@ -1,0 +1,26 @@
+title: dMSA Created
+id: a1b71aac-769b-461b-b0d6-7dde2b8dd922
+status: experimental
+description: |
+    Detects a new delegated managed service account (dMSA).
+    The BadSuccessor attack starts by creating one. Most domains create very few, or none.
+references:
+    - https://www.akamai.com/blog/security-research/abusing-dmsa-for-privilege-escalation-in-active-directory
+    - https://learn.microsoft.com/en-us/windows/security/threat-protection/auditing/event-5137
+author: 0xjyothendra
+date: 2026-12-23
+tags:
+    - attack.persistence
+    - attack.t1136.002
+logsource:
+    product: windows
+    service: security
+    definition: 'Audit Directory Service Changes must be enabled for success on every domain controller, with an auditing entry for creating dMSA objects'
+detection:
+    selection:
+        EventID: 5137
+        ObjectClass: 'msDS-DelegatedManagedServiceAccount'
+    condition: selection
+falsepositives:
+    - An administrator who sets up a dMSA
+level: medium

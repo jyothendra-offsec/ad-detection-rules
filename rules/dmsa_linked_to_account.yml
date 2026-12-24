@@ -1,0 +1,31 @@
+title: Account Linked to a dMSA
+id: d4ffd7e2-2078-4b06-b53a-f161e4c88413
+status: experimental
+description: |
+    Detects a new link between a delegated managed service account (dMSA) and the account it replaces, written on either side.
+    An attacker who controls the dMSA can use the link to take over the other account.
+    Microsoft's migration commands write the same links, so check who made the change.
+references:
+    - https://www.akamai.com/blog/security-research/abusing-dmsa-for-privilege-escalation-in-active-directory
+    - https://learn.microsoft.com/en-us/windows-server/identity/ad-ds/manage/delegated-managed-service-accounts/delegated-managed-service-accounts-overview
+author: 0xjyothendra
+date: 2026-12-23
+tags:
+    - attack.privilege-escalation
+    - attack.persistence
+    - attack.t1098
+logsource:
+    product: windows
+    service: security
+    definition: 'Audit Directory Service Changes must be enabled for success on every domain controller, with auditing entries for property writes on dMSA, user and computer objects'
+detection:
+    selection:
+        EventID: 5136
+        AttributeLDAPDisplayName:
+            - 'msDS-ManagedAccountPrecededByLink' # on the dMSA
+            - 'msDS-SupersededManagedAccountLink' # on the account it replaces
+        OperationType: '%%14674' # value added
+    condition: selection
+falsepositives:
+    - A planned migration to a dMSA by a domain administrator
+level: medium
