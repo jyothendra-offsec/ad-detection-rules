@@ -1,0 +1,89 @@
+title: Computer Account Logged On With NTLM
+id: 38b0b486-6691-4d40-808a-c335d12f52e1
+name: computer_ntlm_logon
+status: experimental
+description: Base rule for the correlation below. It matches normal activity, so do not alert on it alone.
+references:
+    - https://learn.microsoft.com/en-us/previous-versions/windows/it-pro/windows-10/security/threat-protection/auditing/event-4776
+author: 0xjyothendra
+date: 2026-12-23
+tags:
+    - attack.credential-access
+    - attack.t1557.001
+logsource:
+    product: windows
+    service: security
+    definition: 'Audit Credential Validation must be enabled for success on every domain controller'
+detection:
+    selection:
+        EventID: 4776
+        Status: '0x0'
+        TargetUserName|endswith: '$'
+    condition: selection
+falsepositives:
+    - Computers that connect to a server by IP address
+level: informational
+---
+title: Computer Account Got a Ticket With a Certificate (Base Rule)
+id: 1aed7839-dde7-4c89-870b-d5297222347c
+name: computer_certificate_ticket
+status: experimental
+description: Base rule for the correlation below. The rule adcs_relay_certificate_logon.yml alerts on it alone.
+references:
+    - https://learn.microsoft.com/en-us/previous-versions/windows/it-pro/windows-10/security/threat-protection/auditing/event-4768
+author: 0xjyothendra
+date: 2026-12-23
+tags:
+    - attack.credential-access
+    - attack.t1649
+logsource:
+    product: windows
+    service: security
+    definition: 'Audit Kerberos Authentication Service must be enabled for success on every domain controller'
+detection:
+    selection:
+        EventID: 4768
+        Status: '0x0'
+        PreAuthType:
+            - 15
+            - 16
+            - 17
+        TargetUserName|endswith: '$'
+    filter_main_domain_controller_itself:
+        IpAddress:
+            - '::1'
+            - '127.0.0.1'
+    condition: selection and not 1 of filter_main_*
+falsepositives:
+    - Computers that log on with a device key, which Windows can set up by itself
+    - Computers with a certificate from your certificate authority, for example for Wi-Fi (802.1X)
+level: informational
+---
+title: Computer Account Used NTLM and a Certificate Within 15 Minutes
+id: 0e9fd5d2-6667-47f1-895d-3e838ce6b4ab
+status: experimental
+description: |
+    Detects a computer account that logs on with NTLM and gets a ticket with a certificate within 15 minutes.
+    This is what a relay to AD CS web enrollment looks like on a domain controller: the NTLM logon is relayed
+    to the certificate server, and the new certificate is then used to act as the computer.
+    The order is not checked, because two domain controllers with slightly different clocks can log the events.
+references:
+    - https://attack.mitre.org/techniques/T1557/001/
+    - https://support.microsoft.com/en-us/topic/kb5005413-mitigating-ntlm-relay-attacks-on-active-directory-certificate-services-ad-cs-3612b773-4043-4aa9-b23d-b87910cd3429
+author: 0xjyothendra
+date: 2026-12-23
+tags:
+    - attack.credential-access
+    - attack.t1557.001
+    - attack.t1649
+correlation:
+    type: temporal
+    rules:
+        - computer_ntlm_logon
+        - computer_certificate_ticket
+    group-by:
+        - TargetUserName
+    timespan: 15m
+falsepositives:
+    - Computers that log on with a device key or certificate and also use NTLM
+level: high

@@ -38,6 +38,14 @@ recordings:
     sha256: 56daf2609c5283b02ae13df2cff588f3f51f844f65339a938adbd237efc45d0d
     alerts: [asrep_roasting.yml]
 
+  # PetitPotam against a domain controller, relayed to AD CS with ntlmrelayx.
+  # Rubeus then used the certificate 17 seconds later.
+  - name: AD CS relay, seen from the DC
+    source: splunk
+    path: T1187/petitpotam/windows-security.log
+    sha256: 3a8aa2efaab14bfbc8477d6b3f417383155ff66cbe6cae98b1fc8eaea15df4d2
+    alerts: [adcs_relay_certificate_logon.yml, adcs_relay_ntlm_and_certificate.yml]
+
   # Three of the sprayed accounts had preauthentication turned off.
   - name: Kerberos spray, 50 wrong passwords
     source: splunk
