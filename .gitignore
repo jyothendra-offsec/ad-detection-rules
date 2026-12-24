@@ -7,3 +7,4 @@ __pycache__/
 *.kerberoast
 *tgs*.txt
 .env*
+.cache/
